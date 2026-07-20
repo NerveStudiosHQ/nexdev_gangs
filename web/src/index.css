@@ -1,0 +1,77 @@
+/* Inter, loaded from Google Fonts (no bundled font files). The @import must
+   stay above the Tailwind directives so it ends up first in the emitted CSS. */
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap");
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* NUI page: transparent so the game world shows behind the overlay.
+   The dev-only vignette is applied via .browser-bg in browser preview. */
+html,
+body,
+#root {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  background: transparent;
+  overflow: hidden;
+}
+
+body {
+  font-family: "Inter", system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.browser-bg {
+  background: radial-gradient(ellipse 70% 55% at 50% 42%, #0e0e0e 0%, #000000 72%);
+}
+
+::-webkit-scrollbar {
+  width: 4px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 2px;
+}
+
+/* Panel enter animation (no motion library — plain CSS keeps deps small). */
+@keyframes nexPanelIn {
+  from { opacity: 0; transform: scale(0.98) translateY(8px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+.nex-panel-in {
+  animation: nexPanelIn 0.18s ease-out;
+}
+
+@keyframes nexFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.nex-fade-in {
+  animation: nexFadeIn 0.14s ease-out;
+}
+
+/* Tab switch: outgoing content slides up and fades, incoming slides in from
+   below. The panel swaps content between the two phases (state-driven). */
+@keyframes nexTabIn {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.nex-tab-in {
+  animation: nexTabIn 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes nexTabOut {
+  from { opacity: 1; transform: translateY(0); }
+  to { opacity: 0; transform: translateY(-10px); }
+}
+.nex-tab-out {
+  animation: nexTabOut 0.14s ease-in forwards;
+}
