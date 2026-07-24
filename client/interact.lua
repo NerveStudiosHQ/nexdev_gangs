@@ -9,6 +9,7 @@ Interact = {
     trunkNetId = nil,   -- vehicle netId whose trunk I am in
     ziptied    = false, -- my hands are tied
     bagged     = false, -- I have a bag over my head
+    throwing   = false, -- mid trunk-throw: the carry loop must not fight the heave anim
 }
 
 local TRUNK_DOOR = 5
@@ -126,7 +127,7 @@ function Interact.StartHold(targetPed, mode)
         CreateThread(function()
             local ped = PlayerPedId()
             while Interact.carrying and Interact.mode == 'carry' do
-                if not IsEntityPlayingAnim(ped, CARRY_DICT, CARRY_ANIM, 3) then
+                if not Interact.throwing and not IsEntityPlayingAnim(ped, CARRY_DICT, CARRY_ANIM, 3) then
                     TaskPlayAnim(ped, CARRY_DICT, CARRY_ANIM, 8.0, -8.0, -1, 49, 0, false, false, false)
                 end
                 -- Dying while carrying drops the victim.
@@ -147,7 +148,12 @@ function Interact.Release()
     endCarrierLocal()
 end
 
+local THROW_DICT, THROW_ANIM = 'pickup_object', 'pickup_low'
+
 --- Puts `targetPed` (or the player currently carried) into `veh`'s trunk.
+--- When the victim is on your shoulder (or under escort) and TrunkThrowAnim is
+--- on, the stash is choreographed: auto-walk to the boot, pop the trunk, then
+--- a heave animation with the hand-off timed to the bottom of the bend.
 function Interact.PutInTrunk(targetPed, veh)
     local serverId = targetPed and Interact.ServerId(targetPed) or Interact.carrying
     if not serverId then return end
@@ -156,13 +162,63 @@ function Interact.PutInTrunk(targetPed, veh)
         Bridge.Notify('No vehicle with a free trunk nearby', 'error')
         return
     end
+
+    local threw = false
+    if Interact.carrying == serverId and Config.Interact.TrunkThrowAnim and not Interact.throwing then
+        threw = true
+        -- Player input is ours for the duration — no steering out of the walk.
+        local choreo = true
+        CreateThread(function()
+            while choreo do
+                disableControls()
+                Wait(0)
+            end
+        end)
+
+        local ped = PlayerPedId()
+        local dims = GetModelDimensions(GetEntityModel(veh))
+        local stand = GetOffsetFromEntityInWorldCoords(veh, 0.0, dims.y - 0.9, 0.0)
+        if #(GetEntityCoords(ped) - stand) > 1.2 then
+            TaskFollowNavMeshToCoord(ped, stand.x, stand.y, stand.z, 1.0, 4000, 0.3, false, 0.0)
+            local deadline = GetGameTimer() + 4000
+            while GetGameTimer() < deadline
+                and Interact.carrying == serverId
+                and #(GetEntityCoords(PlayerPedId()) - stand) > 1.2 do
+                Wait(100)
+            end
+        end
+        if Interact.carrying ~= serverId then -- dropped mid-walk (death, /release)
+            choreo = false
+            return
+        end
+
+        ped = PlayerPedId()
+        TaskTurnPedToFaceEntity(ped, veh, 500)
+        Wait(550)
+        SetVehicleDoorOpen(veh, TRUNK_DOOR, false, false)
+        Wait(150)
+        Interact.throwing = true -- pause the carry pose loop for the heave
+        if loadAnim(THROW_DICT) then
+            TaskPlayAnim(ped, THROW_DICT, THROW_ANIM, 4.0, -4.0, 1400, 0, 0.0, false, false, false)
+        end
+        Wait(600) -- bottom of the bend = hand-off moment
+        choreo = false
+    end
+
     local res = Callback.Await('interact:trunkPut', {
         target = serverId,
         netId = NetworkGetNetworkIdFromEntity(veh),
     })
     if res and res.ok then
         if Interact.carrying == serverId then endCarrierLocal() end
+        if threw then
+            Wait(800) -- let the heave play out before unlocking the pose flag
+        end
     else
+        if threw then
+            StopAnimTask(PlayerPedId(), THROW_DICT, THROW_ANIM, 4.0)
+            if DoesEntityExist(veh) then SetVehicleDoorShut(veh, TRUNK_DOOR, false) end
+        end
         local msg = 'You cannot do that right now'
         if res then
             if res.error == 'trunk_occupied' then msg = 'That trunk is already occupied'
@@ -171,6 +227,7 @@ function Interact.PutInTrunk(targetPed, veh)
         end
         Bridge.Notify(msg, 'error')
     end
+    Interact.throwing = false
 end
 
 function Interact.FreeFromTrunk(veh)
@@ -271,14 +328,18 @@ RegisterNetEvent('nexdev_gangs:client:trunk', function(netId)
 
         local ped = PlayerPedId()
         SetVehicleDoorOpen(veh, TRUNK_DOOR, false, false)
-        Wait(250)
+        Wait(150)
         local min = GetModelDimensions(GetEntityModel(veh))
-        AttachEntityToEntity(ped, veh, 0, 0.0, min.y + 0.85, min.z + 0.85, 5.0, 0.0, 0.0,
+        -- Dumped in: land a touch high over the lip, then settle into place.
+        AttachEntityToEntity(ped, veh, 0, 0.0, min.y + 0.85, min.z + 1.15, 20.0, 0.0, 0.0,
             true, true, false, true, 1, true)
         if loadAnim(TRUNK_DICT) then
             TaskPlayAnim(ped, TRUNK_DICT, TRUNK_ANIM, 8.0, -8.0, -1, 1, 0, false, false, false)
         end
-        Wait(450)
+        Wait(280)
+        AttachEntityToEntity(ped, veh, 0, 0.0, min.y + 0.85, min.z + 0.85, 5.0, 0.0, 0.0,
+            true, true, false, true, 1, true)
+        Wait(500)
         SetVehicleDoorShut(veh, TRUNK_DOOR, false)
 
         local escape = Config.Interact.TrunkEscape

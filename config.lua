@@ -86,6 +86,10 @@ Config.Interact = {
     MaxTargetDistance  = 3.0, -- m, player-to-player
     MaxVehicleDistance = 4.5, -- m, player-to-trunk
 
+    -- When stashing a player you are holding (carry/escort), play the full
+    -- sequence: walk to the boot, trunk pops, heave them in. false = instant.
+    TrunkThrowAnim = true,
+
     -- Victim can hold E to break out of a trunk.
     TrunkEscape = {
         Enabled     = true,

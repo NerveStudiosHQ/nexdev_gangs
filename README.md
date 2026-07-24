@@ -42,8 +42,11 @@ third eye: invite them, carry or escort them, and stash them in vehicle trunks.
   - *Carry* (fireman's carry) and *Escort* — victims must be restrained
     (dead / cuffed / hands-up) by default; configurable.
   - *Put in trunk* — directly, or stash the player you are carrying by
-    targeting a vehicle's boot. Victims can hold **E** to break out
-    (configurable hold time), and anyone can pull them back out via the trunk.
+    targeting a vehicle's boot. When you are holding the victim the stash is
+    choreographed (`TrunkThrowAnim`): you auto-walk to the boot, the trunk
+    pops, and a heave animation dumps them over the lip before the lid shuts.
+    Victims can hold **E** to break out (configurable hold time), and anyone
+    can pull them back out via the trunk.
   - *Ziptie* / *Cut zipties* — a ziptied player is stuck in the cuffed pose,
     cannot fight, use weapons, sprint or enter/exit vehicles, and counts as
     restrained for carry/escort/trunk. Victims can hold **E** to struggle free
