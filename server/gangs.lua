@@ -95,6 +95,37 @@ function Gangs.GangIdOf(src)
     return identifier and memberIndex[identifier] or nil
 end
 
+-- ── Public surface for turfs.lua ────────────────────────────────────────────
+function Gangs.Get(id)
+    return id and gangs[id] or nil
+end
+
+function Gangs.All()
+    return gangs
+end
+
+--- True when the player's rank grants `perm`.
+function Gangs.HasPerm(src, perm)
+    local identifier = Bridge.GetIdentifier(src)
+    local gang = gangOf(identifier)
+    if not gang then return false end
+    return rankPerms(gang.members[identifier].rank)[perm] == true
+end
+
+--- Notifies every online member of a gang; permFilter limits to members
+--- whose rank grants that permission.
+function Gangs.NotifyGang(gangId, message, ntype, permFilter)
+    local gang = gangs[gangId]
+    if not gang then return end
+    local online = onlineMap()
+    for identifier, m in pairs(gang.members) do
+        local src = online[identifier]
+        if src and (not permFilter or rankPerms(m.rank)[permFilter] == true) then
+            Bridge.Notify(src, message, ntype)
+        end
+    end
+end
+
 local function pruneInvites(identifier)
     local list = invites[identifier]
     if not list then return nil end
@@ -152,6 +183,8 @@ local function payloadFor(src)
         return {
             inGang   = true,
             currency = Config.CurrencySymbol,
+            -- turfs.lua loads after this file; guard for Turf.Enabled = false.
+            turf     = Turfs and Turfs.PanelPayload(gang.id, rankPerms(me.rank)) or nil,
             gang = {
                 id          = gang.id,
                 name        = gang.name,
@@ -211,6 +244,17 @@ local function pushRefresh(gang, extraSrcs)
             TriggerClientEvent('nexdev_gangs:client:gangRefresh', src, payloadFor(src))
         end
     end
+end
+
+-- More public surface for turfs.lua (declared here because payloadFor and
+-- pushRefresh are locals defined above).
+function Gangs.PayloadFor(src)
+    return payloadFor(src)
+end
+
+function Gangs.PushRefresh(gangId)
+    local gang = gangId and gangs[gangId] or nil
+    if gang then pushRefresh(gang) end
 end
 
 -- ── Creation ────────────────────────────────────────────────────────────────
@@ -428,8 +472,10 @@ Callback.Register('leaveGang', function(src, _)
     gang.members[identifier] = nil
     memberIndex[identifier] = nil
     if memberCount(gang) == 0 then
-        gangs[gang.id] = nil
+        local removedId = gang.id
+        gangs[removedId] = nil
         gang = nil
+        if Turfs then Turfs.OnGangRemoved(removedId) end
     end
     save()
     pushRefresh(gang, { src })
@@ -457,13 +503,28 @@ Callback.Register('disbandGang', function(src, _)
         end
     end
     gangs[gang.id] = nil
+    if Turfs then Turfs.OnGangRemoved(gang.id) end
     save()
     pushRefresh(nil, affected)
     Util.Debug(('disband: %s by %s'):format(gang.id, identifier))
     return { ok = true, data = payloadFor(src) }
 end)
 
--- ── Console commands (server console / txAdmin only) ────────────────────────
+-- ── Admin commands ──────────────────────────────────────────────────────────
+-- Server console / txAdmin always works; in-game players need the ace
+-- permission `nexdev_gangs.admin` (add_ace group.admin nexdev_gangs.admin allow).
+local function isAdmin(source)
+    return source == 0 or IsPlayerAceAllowed(source, 'nexdev_gangs.admin')
+end
+
+local function reply(source, message)
+    if source == 0 then
+        print(message)
+    else
+        Bridge.Notify(source, message, 'info')
+    end
+end
+
 RegisterCommand('gangs_list', function(source)
     if source ~= 0 then return end
     for id, g in pairs(gangs) do
@@ -473,26 +534,27 @@ end, true)
 
 -- gangs_create <serverId> <tag> <name...> — founds a gang with that player as boss.
 RegisterCommand('gangs_create', function(source, args)
-    if source ~= 0 then return end
+    if not isAdmin(source) then return end
     local target = tonumber(args[1])
     local tag = Util.SanitizeTag(args[2] or '', Config.Creation.TagMin, Config.Creation.TagMax)
     local name = Util.SanitizeGangName(table.concat(args, ' ', 3), Config.Creation.NameMin, Config.Creation.NameMax)
     if not target or not tag or not name then
-        print('usage: gangs_create <serverId> <tag> <name...>')
+        reply(source, 'usage: gangs_create <serverId> <tag> <name...>')
         return
     end
     local identifier = Bridge.GetIdentifier(target)
-    if not identifier then print('player not found') return end
-    if memberIndex[identifier] then print('player already in a gang') return end
+    if not identifier then reply(source, 'player not found') return end
+    if memberIndex[identifier] then reply(source, 'player already in a gang') return end
     local gang = createGang(identifier, Bridge.GetCharName(target), name, tag)
     pushRefresh(gang)
-    print(('created %s — %s [%s]'):format(gang.id, gang.name, gang.tag))
+    Bridge.Notify(target, ('You are now the boss of %s [%s]'):format(gang.name, gang.tag), 'success')
+    reply(source, ('created %s — %s [%s]'):format(gang.id, gang.name, gang.tag))
 end, true)
 
 RegisterCommand('gangs_disband', function(source, args)
-    if source ~= 0 then return end
+    if not isAdmin(source) then return end
     local gang = gangs[args[1] or '']
-    if not gang then print('unknown gang id (see gangs_list)') return end
+    if not gang then reply(source, 'unknown gang id (see gangs_list)') return end
     local online = onlineMap()
     local affected = {}
     for memberId in pairs(gang.members) do
@@ -504,7 +566,8 @@ RegisterCommand('gangs_disband', function(source, args)
         end
     end
     gangs[gang.id] = nil
+    if Turfs then Turfs.OnGangRemoved(gang.id) end
     save()
     pushRefresh(nil, affected)
-    print(('disbanded %s'):format(gang.id))
+    reply(source, ('disbanded %s'):format(gang.id))
 end, true)

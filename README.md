@@ -6,10 +6,33 @@ third eye: invite them, carry or escort them, and stash them in vehicle trunks.
 
 ## Features
 
-- **Gang management panel** (`/gang`, default key `F7`): create a gang,
-  overview stats, member list with promote/demote/kick, invites, leave/disband.
+- **Gang tablet** (`/gang`, default key `F7`): the panel plays as a tablet in
+  the player's hands (prop + animation, configurable) with create/overview,
+  member management, invites, leave/disband — plus the turf map and wars below.
 - **Configurable rank ladder** with per-rank permissions (invite, kick,
-  promote, disband). The founder holds the unique boss rank.
+  promote, disband, war). The founder holds the unique boss rank.
+- **Admin-only gang creation** (default): players cannot found gangs from the
+  panel. Admins create them with `gangs_create` from the server console /
+  txAdmin, or in game via the ace permission `nexdev_gangs.admin`
+  (`add_ace group.admin nexdev_gangs.admin allow`). Set
+  `Config.Creation.Enabled = true` to let players found gangs themselves.
+- **Boss-claimed turfs**: members with the `turf` rank permission (boss by
+  default) can claim a new turf from the tablet, centered where they stand —
+  optional cost, per-gang limit, minimum gap to existing turfs, and the new
+  turf starts owned by the claiming gang. Claims persist in the KVP, can be
+  abandoned from the tablet, and admins can prune them with
+  `gangs_turf_list` / `gangs_turf_delete`.
+- **Turfs with a heat map**: config-defined zones track per-gang influence —
+  standing members earn it on a server tick, absence decays it, and the top
+  gang owns the turf. The tablet's *Turf Map* tab renders the heat map
+  (opacity = control) with per-turf influence standings, and the pause-menu
+  map shows colored radius blips (stable color per gang, alpha = heat).
+- **Gang wars, agreed on the tablet**: ranked members declare war on another
+  gang; the defender's ranked members **accept or deny** from their tablet's
+  *Wars* tab. Active wars boost turf capture speed against the enemy, war
+  kills inside a turf steal influence and count on the scoreboard, and wars
+  end by timer (winner by kills), surrender, or proposal expiry — with
+  cooldowns between rematches. Turf/war state persists in KVPs like gangs.
 - **Third-eye player options** (ox_target or qb-target):
   - *Invite to gang* — for members with the invite permission.
   - *Carry* (fireman's carry) and *Escort* — victims must be restrained
@@ -17,6 +40,13 @@ third eye: invite them, carry or escort them, and stash them in vehicle trunks.
   - *Put in trunk* — directly, or stash the player you are carrying by
     targeting a vehicle's boot. Victims can hold **E** to break out
     (configurable hold time), and anyone can pull them back out via the trunk.
+  - *Ziptie* / *Cut zipties* — a ziptied player is stuck in the cuffed pose,
+    cannot fight, use weapons, sprint or enter/exit vehicles, and counts as
+    restrained for carry/escort/trunk. Victims can hold **E** to struggle free
+    (configurable); anyone can cut them loose. Optionally requires and
+    consumes an inventory item (`Config.Interact.Ziptie.Item`).
+  - *Bag head* / *Remove bag* — blacks out the victim's screen and attaches a
+    bag prop that every player can see. Optionally consumes an item.
 - **Server-authoritative**: distances, permissions, occupancy, rate limits and
   all gang mutations are validated server side; the client only does world
   work (attachments, anims, doors) after approval.
@@ -42,16 +72,26 @@ Everything lives in `config.lua`:
 
 - `Config.Ranks` — the rank ladder and permissions. The last entry is the boss.
 - `Config.Creation` — allow/deny founding from the panel, cost, name limits.
-- `Config.Interact` — toggle carry/escort/trunk, gang-only restriction,
-  restraint requirement, distances, trunk escape.
+- `Config.Interact` — toggle carry/escort/trunk/ziptie/bag, gang-only
+  restriction, restraint requirement, distances, trunk and ziptie escape,
+  optional ziptie/bag items, bag prop model.
+- `Config.Turf` — zones (id, label, coords, radius), influence tuning
+  (tick, gain, decay, ownership threshold), war rules (proposal expiry,
+  duration, cooldown, kill influence), pause-map blip palette.
+- `Config.Tablet` — toggle the tablet prop/animation for the panel.
 - `Config.IsRestrained` — extend to match your handcuff resource (state bags
   and common cuff/hands-up anims are covered out of the box).
 
-## Server console commands
+## Admin commands
 
-- `gangs_list` — print all gangs.
+`gangs_create` and `gangs_disband` work from the server console / txAdmin, or
+in game for players with the `nexdev_gangs.admin` ace permission.
+
+- `gangs_list` — print all gangs (console only).
 - `gangs_create <serverId> <tag> <name...>` — found a gang with that player as boss.
 - `gangs_disband <gangId>` — force-disband.
+- `gangs_turf_list` — print all boss-claimed turfs (console only).
+- `gangs_turf_delete <zoneId>` — remove a claimed turf (console only).
 
 ## Notes
 

@@ -15,6 +15,12 @@ Config.CurrencySymbol = '$'
 Config.OpenCommand = 'gang'
 Config.OpenKey     = 'F7' -- '' disables the default binding
 
+-- The panel plays as a tablet: prop in hand + animation while it is open.
+Config.Tablet = {
+    Enabled = true,
+    Prop    = 'prop_cs_tablet',
+}
+
 -- ═══════════════════════════════════════════════════════════════════════════
 -- GANGS (all rules enforced SERVER SIDE)
 -- ═══════════════════════════════════════════════════════════════════════════
@@ -27,9 +33,11 @@ Config.Gang = {
 }
 
 Config.Creation = {
-    -- Allow players to found gangs from the panel. When false only invites
-    -- into existing gangs work (seed gangs via server console: gangs_create).
-    Enabled         = true,
+    -- When false (the default) players cannot found gangs themselves — only
+    -- admins create them: `gangs_create <serverId> <tag> <name...>` from the
+    -- server console / txAdmin, or in game with the ace permission
+    -- `nexdev_gangs.admin` (e.g. add_ace group.admin nexdev_gangs.admin allow).
+    Enabled         = false,
     Cost            = 5000,
     PayFrom         = 'cash', -- 'cash' | 'bank'
     TryBankFallback = true,
@@ -42,13 +50,14 @@ Config.Creation = {
 -- Rank ladder, lowest first. The LAST entry is the boss rank — exactly one
 -- member (the founder) holds it and it cannot be granted via promote.
 -- Permissions: invite, kick, promote (covers demote), disband (boss-only by
--- convention, but configurable).
+-- convention, but configurable), war (declare / accept / deny / surrender),
+-- turf (claim / abandon the gang's own turfs).
 Config.Ranks = {
     { name = 'Recruit',   perms = {} },
     { name = 'Member',    perms = {} },
     { name = 'Enforcer',  perms = { invite = true } },
-    { name = 'Underboss', perms = { invite = true, kick = true, promote = true } },
-    { name = 'Boss',      perms = { invite = true, kick = true, promote = true, disband = true } },
+    { name = 'Underboss', perms = { invite = true, kick = true, promote = true, war = true } },
+    { name = 'Boss',      perms = { invite = true, kick = true, promote = true, disband = true, war = true, turf = true } },
 }
 
 -- ═══════════════════════════════════════════════════════════════════════════
@@ -78,6 +87,101 @@ Config.Interact = {
         Enabled     = true,
         HoldSeconds = 8,
     },
+
+    -- Zipties: restrain a player where they stand. A ziptied player counts as
+    -- restrained for carry/escort/trunk (state bag `nex_ziptied`), cannot use
+    -- weapons or fight, and can only walk. Applying follows the same
+    -- RequireRestrained rule above (hands-up / dead / cuffed), so the flow is
+    -- "at gunpoint, hands up, then ziptie".
+    Ziptie = {
+        Enabled      = true,
+        -- Inventory item required and consumed per use (qb / qbx / esx).
+        -- false = no item needed.
+        Item         = false, -- e.g. 'ziptie'
+        ApplySeconds = 2.5,   -- progress time to apply
+        CutSeconds   = 2.5,   -- progress time to cut someone free
+        -- Victim can hold E to struggle free (not while carried / in a trunk).
+        Escape = {
+            Enabled     = true,
+            HoldSeconds = 20,
+        },
+    },
+
+    -- Bag over the head: blacks out the victim's screen and attaches a bag
+    -- prop everyone can see (state bag `nex_bagged`).
+    Bag = {
+        Enabled      = true,
+        Item         = false, -- e.g. 'headbag'; consumed on use
+        ApplySeconds = 1.0,
+        Prop         = 'prop_money_bag_01',
+    },
+}
+
+-- ═══════════════════════════════════════════════════════════════════════════
+-- TURFS & WARS (all rules enforced SERVER SIDE)
+-- ═══════════════════════════════════════════════════════════════════════════
+-- Each zone tracks influence per gang. Members standing inside a turf earn
+-- influence on a server tick; gangs with nobody present decay. The gang with
+-- the most influence (>= MinOwnInfluence) owns the turf. During an active war
+-- presence gains against the owner are boosted and kills inside a turf steal
+-- influence. The heat map lives on the tablet (Turf Map tab) and, optionally,
+-- as colored radius blips on the pause-menu map.
+Config.Turf = {
+    Enabled = true,
+
+    TickSeconds      = 60,   -- presence/decay tick
+    PresencePerTick  = 2,    -- influence gained per tick with >= 1 member inside
+    DecayPerTick     = 1,    -- influence lost per tick with nobody inside
+    MaxInfluence     = 100,  -- per gang per turf
+    MinOwnInfluence  = 25,   -- influence needed to count as owner
+    WarPresenceBoost = 2.0,  -- presence multiplier while at war with the turf owner
+
+    -- Colored radius blips on the pause-menu map: color per gang (stable
+    -- hash into Colors), alpha scales with heat.
+    Blips = {
+        Enabled  = true,
+        Colors   = { 1, 2, 3, 5, 17, 27, 29, 46 },
+        MinAlpha = 40,
+        MaxAlpha = 160,
+    },
+
+    War = {
+        ProposalExpiryMinutes = 30,
+        DurationMinutes       = 60,  -- active war auto-ends; 0 = until surrender
+        CooldownMinutes       = 30,  -- between the same two gangs after a war/deny
+        KillInfluence         = 6,   -- turf influence moved per war kill inside a zone
+    },
+
+    -- Player-claimed turfs: a member with the `turf` rank permission (the
+    -- boss by default) claims a new turf from the tablet, centered on where
+    -- they are standing. Claimed turfs persist in the KVP alongside the
+    -- configured zones and start owned by the claiming gang.
+    Custom = {
+        Enabled         = true,
+        Radius          = 150.0, -- meters
+        MaxPerGang      = 2,
+        -- Minimum clear distance between a new turf's edge and any existing
+        -- turf's edge.
+        MinGap          = 100.0,
+        Cost            = 2500,
+        PayFrom         = 'cash', -- 'cash' | 'bank'
+        TryBankFallback = true,
+        NameMin         = 3,
+        NameMax         = 24,
+    },
+
+    Zones = {
+        { id = 'grove',       label = 'Grove Street',      coords = vec3(105.0, -1940.0, 21.0),   radius = 190.0 },
+        { id = 'rancho',      label = 'Rancho',            coords = vec3(430.0, -1720.0, 29.0),   radius = 200.0 },
+        { id = 'chamberlain', label = 'Chamberlain Hills', coords = vec3(-190.0, -1650.0, 33.0),  radius = 200.0 },
+        { id = 'strawberry',  label = 'Strawberry',        coords = vec3(240.0, -1400.0, 31.0),   radius = 180.0 },
+        { id = 'lamesa',      label = 'La Mesa',           coords = vec3(760.0, -950.0, 26.0),    radius = 220.0 },
+        { id = 'vespucci',    label = 'Vespucci Beach',    coords = vec3(-1180.0, -1500.0, 4.0),  radius = 220.0 },
+        { id = 'mirrorpark',  label = 'Mirror Park',       coords = vec3(1100.0, -640.0, 57.0),   radius = 200.0 },
+        { id = 'vinewood',    label = 'East Vinewood',     coords = vec3(400.0, 100.0, 95.0),     radius = 230.0 },
+        { id = 'sandy',       label = 'Sandy Shores',      coords = vec3(1850.0, 3680.0, 34.0),   radius = 300.0 },
+        { id = 'paleto',      label = 'Paleto Bay',        coords = vec3(-230.0, 6200.0, 31.0),   radius = 280.0 },
+    },
 }
 
 -- Returns true when `ped` (another player's ped) counts as restrained.
@@ -85,8 +189,10 @@ Config.Interact = {
 Config.IsRestrained = function(serverId, ped)
     if IsEntityDead(ped) or IsPedDeadOrDying(ped, true) then return true end
 
-    -- Common handcuff state bags (qb-policejob / qbx / wasabi / ox flavors).
+    -- Our own zipties, plus common handcuff state bags (qb-policejob / qbx /
+    -- wasabi / ox flavors).
     local ps = Player(serverId).state
+    if ps.nex_ziptied then return true end
     if ps.isCuffed or ps.cuffed or ps.ishandcuffed or ps.handcuffed then return true end
 
     -- Cuffed / hands-up animations.

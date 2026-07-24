@@ -8,6 +8,43 @@ import GangPanel from './components/GangPanel.jsx'
 const MOCK_GANG = {
   inGang: true,
   currency: '$',
+  turf: {
+    canWar: true,
+    custom: { enabled: true, cost: 2500, radius: 150, max: 2, count: 1, canManage: true, canCreate: true },
+    zones: [
+      { id: 'custom-1', label: 'The Docks', x: 850, y: -2960, radius: 150, heat: 0.4, owner: { id: 'vagos', name: 'Vagos', tag: 'VGS' }, mine: true, custom: true, mineCreated: true, standings: [
+        { id: 'vagos', name: 'Vagos', tag: 'VGS', pts: 40, max: 100 },
+      ] },
+      { id: 'grove', label: 'Grove Street', x: 105, y: -1940, radius: 190, heat: 0.85, owner: { id: 'vagos', name: 'Vagos', tag: 'VGS' }, mine: true, standings: [
+        { id: 'vagos', name: 'Vagos', tag: 'VGS', pts: 85, max: 100 },
+        { id: 'ballas', name: 'Ballas', tag: 'BLS', pts: 30, max: 100 },
+      ] },
+      { id: 'rancho', label: 'Rancho', x: 430, y: -1720, radius: 200, heat: 0.5, owner: { id: 'ballas', name: 'Ballas', tag: 'BLS' }, mine: false, standings: [
+        { id: 'ballas', name: 'Ballas', tag: 'BLS', pts: 50, max: 100 },
+      ] },
+      { id: 'chamberlain', label: 'Chamberlain Hills', x: -190, y: -1650, radius: 200, heat: 0, owner: null, mine: false, standings: [] },
+      { id: 'strawberry', label: 'Strawberry', x: 240, y: -1400, radius: 180, heat: 0.3, owner: { id: 'vagos', name: 'Vagos', tag: 'VGS' }, mine: true, standings: [
+        { id: 'vagos', name: 'Vagos', tag: 'VGS', pts: 30, max: 100 },
+      ] },
+      { id: 'lamesa', label: 'La Mesa', x: 760, y: -950, radius: 220, heat: 0, owner: null, mine: false, standings: [] },
+      { id: 'vespucci', label: 'Vespucci Beach', x: -1180, y: -1500, radius: 220, heat: 0, owner: null, mine: false, standings: [] },
+      { id: 'mirrorpark', label: 'Mirror Park', x: 1100, y: -640, radius: 200, heat: 0, owner: null, mine: false, standings: [] },
+      { id: 'vinewood', label: 'East Vinewood', x: 400, y: 100, radius: 230, heat: 0, owner: null, mine: false, standings: [] },
+      { id: 'sandy', label: 'Sandy Shores', x: 1850, y: 3680, radius: 300, heat: 0.6, owner: { id: 'lost', name: 'The Lost', tag: 'LST' }, mine: false, standings: [
+        { id: 'lost', name: 'The Lost', tag: 'LST', pts: 60, max: 100 },
+      ] },
+      { id: 'paleto', label: 'Paleto Bay', x: -230, y: 6200, radius: 280, heat: 0, owner: null, mine: false, standings: [] },
+    ],
+    wars: [
+      { id: 'war-1', state: 'active', role: 'attacker', other: { id: 'ballas', name: 'Ballas', tag: 'BLS' }, proposedBy: 'Rico Suarez', endsIn: 1830, myKills: 4, theirKills: 2, canRespond: false },
+      { id: 'war-2', state: 'proposed', role: 'defender', other: { id: 'lost', name: 'The Lost', tag: 'LST' }, proposedBy: 'Johnny K', expiresIn: 900, myKills: 0, theirKills: 0, canRespond: true },
+    ],
+    rivals: [
+      { id: 'ballas', name: 'Ballas', tag: 'BLS', status: 'active' },
+      { id: 'families', name: 'Families', tag: 'FAM', status: null },
+      { id: 'lost', name: 'The Lost', tag: 'LST', status: 'proposed' },
+    ],
+  },
   gang: {
     id: 'vagos',
     name: 'Vagos',
@@ -32,7 +69,7 @@ const MOCK_GANG = {
 const MOCK_GANGLESS = {
   inGang: false,
   currency: '$',
-  creation: { enabled: true, cost: 5000 },
+  creation: { enabled: false, cost: 5000 },
   invites: [
     { gangId: 'vagos', gangName: 'Vagos', tag: 'VGS', by: 'Manny Herrera', expiresIn: 95 },
   ],

@@ -92,6 +92,32 @@ function Bridge.AddMoney(src, amount, account)
     return true
 end
 
+--- True when the player carries at least one of `item`. The standalone
+--- fallback has no inventory, so item requirements pass there.
+function Bridge.HasItem(src, item)
+    local p = getPlayer(src)
+    if not p then return false end
+    if framework == 'esx' then
+        local it = p.getInventoryItem(item)
+        return (it and it.count or 0) >= 1
+    elseif framework == 'qb' or framework == 'qbx' then
+        local it = p.Functions.GetItemByName(item)
+        return (it and it.amount or 0) >= 1
+    end
+    return true
+end
+
+function Bridge.RemoveItem(src, item, count)
+    local p = getPlayer(src)
+    if not p then return false end
+    if framework == 'esx' then
+        p.removeInventoryItem(item, count or 1)
+    elseif framework == 'qb' or framework == 'qbx' then
+        p.Functions.RemoveItem(item, count or 1)
+    end
+    return true
+end
+
 function Bridge.Notify(src, message, ntype)
     TriggerClientEvent('nexdev_gangs:client:notify', src, message, ntype or 'info')
 end

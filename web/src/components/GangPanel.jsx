@@ -1,5 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Icon, Card, PrimaryButton, OutlineButton, TextInput } from './controls.jsx'
+import mapImg from '../assets/map.jpg'
+
+/* Empty Lua tables can cross the NUI boundary as {} instead of [] — never
+   trust a list from the game client to be an actual array. */
+const arr = (v) => (Array.isArray(v) ? v : [])
 
 function fmtTime(totalSeconds) {
   const s = Math.max(0, Math.floor(totalSeconds))
@@ -308,34 +313,503 @@ function InvitesTab({ invites, t, busy, act }) {
   )
 }
 
+/* Heat map over the actual GTA V atlas map. Zones sit at their true world
+   coordinates via the standard leaflet-tile transform (px/256 of the full
+   canvas = 0.02072x + 117.3, -0.0205y + 172.8), adjusted for the crop baked
+   into map.jpg. The map scrolls vertically (the island is tall); on mount it
+   centers on the zones. Grayscale filter keeps the strict black/white theme —
+   heat = fill opacity, your turf reads white, rivals gray. */
+const MAP_CAL = {
+  ax: 0.02072, bx: 117.3, // full-canvas px_x/256 = ax * worldX + bx
+  ay: -0.0205, by: 172.8, // full-canvas px_y/256 = ay * worldY + by
+  full: 2816,             // stitched canvas size the crop was taken from
+  crop: { x: 310, y: 56, w: 1999, h: 2676 },
+}
+
+function TurfMap({ zones, selected, onSelect }) {
+  const VW = 1000
+  const VH = Math.round((VW * MAP_CAL.crop.h) / MAP_CAL.crop.w)
+  const ux = (wx) => ((((MAP_CAL.ax * wx + MAP_CAL.bx) / 256) * MAP_CAL.full - MAP_CAL.crop.x) / MAP_CAL.crop.w) * VW
+  const uy = (wy) => ((((MAP_CAL.ay * wy + MAP_CAL.by) / 256) * MAP_CAL.full - MAP_CAL.crop.y) / MAP_CAL.crop.h) * VH
+  const ur = (r) => (((MAP_CAL.ax * r) / 256) * MAP_CAL.full / MAP_CAL.crop.w) * VW
+  const vh = (w) => (w * VH) / VW
+
+  // Zoom/pan: view = visible viewBox ({x, y, w}; height follows the aspect).
+  // Starts fitted to the whole island; wheel zooms at the cursor, drag pans.
+  const boxRef = useRef(null)
+  const [box, setBox] = useState({ w: 600, h: 440 })
+  const [view, setView] = useState({ x: 0, y: 0, w: VW })
+  const drag = useRef({ active: false, moved: 0, sx: 0, sy: 0, vx: 0, vy: 0 })
+
+  useEffect(() => {
+    const el = boxRef.current
+    if (!el) return
+    const measure = () => setBox({ w: el.clientWidth || 600, h: el.clientHeight || 440 })
+    measure()
+    window.addEventListener('resize', measure)
+    return () => window.removeEventListener('resize', measure)
+  }, [])
+
+  const clampView = (v) => {
+    const w = Math.min(Math.max(v.w, VW / 10), VW)
+    return {
+      w,
+      x: Math.min(Math.max(v.x, 0), VW - w),
+      y: Math.min(Math.max(v.y, 0), Math.max(0, VH - vh(w))),
+    }
+  }
+
+  // Rendered px per viewBox unit under preserveAspectRatio 'meet'.
+  const pxScale = Math.min(box.w / view.w, box.h / vh(view.w)) || 1
+  // Multiply screen-px sizes by k to get viewBox units — keeps text, strokes
+  // and minimum circle sizes constant on screen at every zoom level.
+  const k = 1 / pxScale
+
+  const zoomAt = (clientX, clientY, factor) => {
+    const el = boxRef.current
+    if (!el) return
+    const rect = el.getBoundingClientRect()
+    setView((v) => {
+      const scale = Math.min(rect.width / v.w, rect.height / vh(v.w))
+      const padX = (rect.width - v.w * scale) / 2
+      const padY = (rect.height - vh(v.w) * scale) / 2
+      const svgX = v.x + (clientX - rect.left - padX) / scale
+      const svgY = v.y + (clientY - rect.top - padY) / scale
+      const w = Math.min(Math.max(v.w * factor, VW / 10), VW)
+      const f = w / v.w
+      return clampView({ w, x: svgX - (svgX - v.x) * f, y: svgY - (svgY - v.y) * f })
+    })
+  }
+
+  // Native listener: React's synthetic wheel can't preventDefault (passive),
+  // and the tab content behind the map would scroll otherwise.
+  useEffect(() => {
+    const el = boxRef.current
+    if (!el) return
+    const onWheel = (e) => {
+      e.preventDefault()
+      zoomAt(e.clientX, e.clientY, e.deltaY < 0 ? 1 / 1.3 : 1.3)
+    }
+    el.addEventListener('wheel', onWheel, { passive: false })
+    return () => el.removeEventListener('wheel', onWheel)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const onPointerDown = (e) => {
+    drag.current = { active: true, moved: 0, sx: e.clientX, sy: e.clientY, vx: view.x, vy: view.y }
+    e.currentTarget.setPointerCapture(e.pointerId)
+  }
+  const onPointerMove = (e) => {
+    const d = drag.current
+    if (!d.active) return
+    const dx = e.clientX - d.sx
+    const dy = e.clientY - d.sy
+    d.moved = Math.max(d.moved, Math.abs(dx) + Math.abs(dy))
+    setView((v) => clampView({ w: v.w, x: d.vx - dx / pxScale, y: d.vy - dy / pxScale }))
+  }
+  const onPointerUp = () => {
+    drag.current.active = false
+  }
+
+  const zoomCenter = (factor) => {
+    const el = boxRef.current
+    if (!el) return
+    const rect = el.getBoundingClientRect()
+    zoomAt(rect.left + rect.width / 2, rect.top + rect.height / 2, factor)
+  }
+
+  const mapBtn =
+    'flex h-7 w-7 items-center justify-center rounded-[6px] border border-[#373a40] bg-[#1a1b1e]/90 text-[#c1c2c5] cursor-pointer hover:bg-[#2c2e33] hover:text-white transition-colors'
+
+  return (
+    <div
+      ref={boxRef}
+      className="relative h-full w-full overflow-hidden rounded-[8px] border border-[#2c2e33] bg-[#0e0f11]"
+    >
+      <svg
+        viewBox={`${view.x} ${view.y} ${view.w} ${vh(view.w)}`}
+        className="h-full w-full block cursor-grab active:cursor-grabbing touch-none"
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
+      >
+        <image
+          href={mapImg}
+          x="0"
+          y="0"
+          width={VW}
+          height={VH}
+          preserveAspectRatio="none"
+          style={{ filter: 'grayscale(1) brightness(0.38) contrast(1.25)' }}
+        />
+        {zones.map((z) => {
+          const x = ux(z.x)
+          const y = uy(z.y)
+          const r = Math.max(ur(z.radius), 11 * k)
+          const isSel = selected === z.id
+          const stroke = z.mine ? '#ffffff' : z.owner ? '#c1c2c5' : '#ffffff'
+          const fillOpacity = z.owner ? (z.mine ? 0.2 + z.heat * 0.4 : 0.1 + z.heat * 0.25) : 0.05
+          return (
+            <g
+              key={z.id}
+              onClick={() => {
+                if (drag.current.moved > 5) return
+                onSelect(isSel ? null : z.id)
+              }}
+              className="cursor-pointer"
+            >
+              <circle
+                cx={x}
+                cy={y}
+                r={r}
+                fill="#ffffff"
+                fillOpacity={fillOpacity}
+                stroke={isSel ? '#ffffff' : stroke}
+                strokeOpacity={z.owner || isSel ? 1 : 0.55}
+                strokeWidth={(isSel ? 2.5 : 1.5) * k}
+                strokeDasharray={z.owner ? undefined : `${5 * k} ${5 * k}`}
+              />
+              <text
+                x={x}
+                y={y}
+                dy={3.5 * k}
+                textAnchor="middle"
+                fontSize={10.5 * k}
+                fontWeight="700"
+                fill={z.mine || isSel ? '#ffffff' : z.owner ? '#e9ecef' : '#c1c2c5'}
+                stroke="#000000"
+                strokeWidth={0.45 * k}
+                paintOrder="stroke"
+                className="pointer-events-none select-none"
+              >
+                {z.owner ? z.owner.tag : '·'}
+              </text>
+            </g>
+          )
+        })}
+      </svg>
+      <div className="absolute top-2 right-2 flex flex-col gap-1.5">
+        <div className={mapBtn} onClick={() => zoomCenter(1 / 1.5)}>
+          <Icon name="plus" className="w-3.5 h-3.5" strokeWidth={2} />
+        </div>
+        <div className={mapBtn} onClick={() => zoomCenter(1.5)}>
+          <Icon name="minus" className="w-3.5 h-3.5" strokeWidth={2} />
+        </div>
+        <div className={mapBtn} onClick={() => setView({ x: 0, y: 0, w: VW })}>
+          <Icon name="expand" className="w-3.5 h-3.5" strokeWidth={2} />
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function TurfsTab({ turf, t, busy, act, armed, arm, currency }) {
+  const [selected, setSelected] = useState(null)
+  const [claimName, setClaimName] = useState('')
+  const zones = arr(turf.zones)
+  const custom = turf.custom || {}
+  if (zones.length === 0 && !custom.canManage) return null
+
+  return (
+    <div className="h-full min-h-0 flex gap-3">
+      <div className="flex-1 min-w-0">
+        <TurfMap zones={zones} selected={selected} onSelect={setSelected} />
+      </div>
+
+      {/* Turf list: everything visible next to the map, nothing below a fold.
+          Selecting a row (or a circle) expands its influence standings. */}
+      <div className="w-[250px] flex-shrink-0 flex flex-col min-h-0">
+        <div className="flex-1 min-h-0 overflow-y-auto [scrollbar-gutter:stable] flex flex-col gap-1.5">
+          {zones.map((z) => {
+            const isSel = selected === z.id
+            return (
+              <div
+                key={z.id}
+                onClick={() => setSelected(isSel ? null : z.id)}
+                className={`rounded-[8px] border px-3 py-2 cursor-pointer transition-colors ${
+                  isSel
+                    ? 'border-[#909296] bg-[#2c2e33]'
+                    : 'border-[#373a40] bg-[#25262b] hover:bg-[#2c2e33]'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[13px] font-semibold text-white truncate">{z.label}</span>
+                  <span className="text-[12px] text-[#909296] tabular-nums flex-shrink-0">
+                    {Math.round(z.heat * 100)}%
+                  </span>
+                </div>
+                <span className="text-[11px] text-[#909296] block truncate">
+                  {z.owner
+                    ? z.mine
+                      ? t('turfs.your_turf')
+                      : `${t('turfs.held_by')} ${z.owner.name} [${z.owner.tag}]`
+                    : t('turfs.unclaimed')}
+                  {z.custom ? ` · ${t('turfs.claimed_turf')}` : ''}
+                </span>
+                {isSel && (arr(z.standings).length > 0 || (z.custom && z.mineCreated && custom.canManage)) && (
+                  <div className="flex flex-col gap-1 border-t border-[#373a40] mt-2 pt-2">
+                    {arr(z.standings).map((s) => (
+                      <div key={s.id} className="flex items-center gap-2">
+                        <span className="w-10 text-[11px] font-semibold text-[#c1c2c5] truncate">[{s.tag}]</span>
+                        <div className="flex-1 h-1.5 rounded-full bg-[#141517] overflow-hidden">
+                          <div
+                            className="h-full rounded-full bg-white"
+                            style={{
+                              width: `${Math.min(100, (s.pts / s.max) * 100)}%`,
+                              opacity: z.owner && s.id === z.owner.id ? 1 : 0.35,
+                            }}
+                          />
+                        </div>
+                        <span className="w-7 text-right text-[11px] text-[#909296] tabular-nums">{s.pts}</span>
+                      </div>
+                    ))}
+                    {z.custom && z.mineCreated && custom.canManage && (
+                      <OutlineButton
+                        small
+                        muted
+                        disabled={busy !== null}
+                        className="mt-1 self-start"
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          if (armed === `abandon:${z.id}`) act('removeTurf', { zoneId: z.id })
+                          else arm(`abandon:${z.id}`)
+                        }}
+                      >
+                        {armed === `abandon:${z.id}` ? t('turfs.abandon_confirm') : t('turfs.abandon')}
+                      </OutlineButton>
+                    )}
+                  </div>
+                )}
+              </div>
+            )
+          })}
+        </div>
+
+        {/* Claiming: plants a new turf at the player's current position. */}
+        {custom.enabled && custom.canManage && (
+          <div className="flex-shrink-0 flex flex-col gap-1.5 border-t border-[#2c2e33] mt-2 pt-2.5">
+            {custom.canCreate ? (
+              <>
+                <TextInput
+                  value={claimName}
+                  onChange={setClaimName}
+                  maxLength={24}
+                  placeholder={t('turfs.claim_name')}
+                />
+                <PrimaryButton
+                  small
+                  disabled={claimName.trim().length < 3 || busy !== null}
+                  onClick={() => {
+                    act('createTurf', { label: claimName.trim() })
+                    setClaimName('')
+                  }}
+                >
+                  {t('turfs.claim_submit')}
+                  {custom.cost > 0 && <span className="tabular-nums">· {currency}{custom.cost}</span>}
+                </PrimaryButton>
+                <p className="text-[11px] leading-snug text-[#909296]">{t('turfs.claim_hint')}</p>
+              </>
+            ) : (
+              <p className="text-[11px] leading-snug text-[#909296]">{t('turfs.claim_limit')}</p>
+            )}
+          </div>
+        )}
+        <p className="pt-2 text-[11px] leading-relaxed text-[#909296] flex-shrink-0">{t('turfs.hint')}</p>
+      </div>
+    </div>
+  )
+}
+
+function WarCard({ war, t, elapsed, busy, act, armed, arm, canWar }) {
+  const active = war.state === 'active'
+  const surrenderKey = `surrender:${war.id}`
+  const cancelKey = `cancel:${war.id}`
+  const timeLeft = active
+    ? war.endsIn < 0
+      ? t('wars.until_surrender')
+      : `${t('wars.ends')} ${fmtTime(war.endsIn - elapsed)}`
+    : `${t('wars.expires')} ${fmtTime(war.expiresIn - elapsed)}`
+
+  return (
+    <Card className={`p-4 flex items-center gap-3 ${active ? 'border-[#909296]' : ''}`}>
+      <div className="flex h-9 w-9 items-center justify-center rounded-[8px] bg-[#141517] border border-[#2c2e33] text-[#c1c2c5] flex-shrink-0">
+        <Icon name={active ? 'swords' : 'flag'} className="w-[18px] h-[18px]" strokeWidth={1.75} />
+      </div>
+      <div className="flex flex-col min-w-0 flex-1 leading-tight">
+        <span className="text-[14px] font-semibold text-white truncate">
+          {war.other.name} <span className="text-[#909296] font-medium">[{war.other.tag}]</span>
+        </span>
+        <span className="text-[12px] text-[#909296] tabular-nums">
+          {active
+            ? `${t('wars.kills')} ${war.myKills} : ${war.theirKills} · ${timeLeft}`
+            : `${t('wars.proposed_by')} ${war.proposedBy} · ${timeLeft}`}
+        </span>
+      </div>
+      {active && canWar && (
+        <OutlineButton
+          small
+          disabled={busy !== null}
+          onClick={() => (armed === surrenderKey ? act('surrenderWar', { warId: war.id }) : arm(surrenderKey))}
+        >
+          {armed === surrenderKey ? t('wars.surrender_confirm') : t('wars.surrender')}
+        </OutlineButton>
+      )}
+      {war.canRespond && (
+        <>
+          <OutlineButton small muted disabled={busy !== null} onClick={() => act('respondWar', { warId: war.id, accept: false })}>
+            {t('wars.deny')}
+          </OutlineButton>
+          <PrimaryButton small disabled={busy !== null} onClick={() => act('respondWar', { warId: war.id, accept: true })}>
+            {t('wars.accept')}
+          </PrimaryButton>
+        </>
+      )}
+      {!active && war.role === 'attacker' && canWar && (
+        <OutlineButton
+          small
+          muted
+          disabled={busy !== null}
+          onClick={() => (armed === cancelKey ? act('cancelWar', { warId: war.id }) : arm(cancelKey))}
+        >
+          {armed === cancelKey ? t('wars.cancel_confirm') : t('wars.cancel')}
+        </OutlineButton>
+      )}
+    </Card>
+  )
+}
+
+function WarsTab({ turf, t, busy, act, armed, arm }) {
+  // Countdowns tick locally; the server re-validates every action anyway.
+  const [receivedAt] = useState(() => Date.now())
+  const [now, setNow] = useState(Date.now())
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(id)
+  }, [])
+  const elapsed = (now - receivedAt) / 1000
+
+  const wars = arr(turf.wars)
+  const rivals = arr(turf.rivals)
+  const sections = [
+    { key: 'active', label: t('wars.active'), wars: wars.filter((w) => w.state === 'active') },
+    { key: 'incoming', label: t('wars.incoming'), wars: wars.filter((w) => w.state === 'proposed' && w.role === 'defender') },
+    { key: 'outgoing', label: t('wars.outgoing'), wars: wars.filter((w) => w.state === 'proposed' && w.role === 'attacker') },
+  ].filter((s) => s.wars.length > 0)
+
+  const statusLabel = { proposed: t('wars.status_proposed'), active: t('wars.status_active'), cooldown: t('wars.status_cooldown') }
+
+  return (
+    <div className="flex flex-col gap-4">
+      {!turf.canWar && (
+        <p className="px-1 text-[12px] leading-relaxed text-[#909296]">{t('wars.no_permission_hint')}</p>
+      )}
+
+      {sections.length === 0 && (
+        <Card className="p-5 flex flex-col items-center gap-2 text-center">
+          <Icon name="swords" className="w-6 h-6 text-[#5c5f66]" strokeWidth={1.5} />
+          <span className="text-[13px] font-semibold text-white">{t('wars.no_wars')}</span>
+          <span className="text-[12px] text-[#909296]">{t('wars.no_wars_hint')}</span>
+        </Card>
+      )}
+
+      {sections.map((s) => (
+        <div key={s.key} className="flex flex-col gap-2">
+          <span className="px-1 text-[11px] font-medium text-[#909296] uppercase tracking-wide">{s.label}</span>
+          {s.wars.map((w) => (
+            <WarCard
+              key={w.id}
+              war={w}
+              t={t}
+              elapsed={elapsed}
+              busy={busy}
+              act={act}
+              armed={armed}
+              arm={arm}
+              canWar={turf.canWar}
+            />
+          ))}
+        </div>
+      ))}
+
+      {turf.canWar && (
+        <div className="flex flex-col gap-2">
+          <span className="px-1 text-[11px] font-medium text-[#909296] uppercase tracking-wide">{t('wars.declare')}</span>
+          {rivals.length === 0 ? (
+            <p className="px-1 text-[12px] text-[#909296]">{t('wars.no_rivals')}</p>
+          ) : (
+            rivals.map((r) => {
+              const declareKey = `declare:${r.id}`
+              return (
+                <Card key={r.id} className="p-3 flex items-center gap-3">
+                  <div className="flex flex-col min-w-0 flex-1 leading-tight">
+                    <span className="text-[14px] font-semibold text-white truncate">
+                      {r.name} <span className="text-[#909296] font-medium">[{r.tag}]</span>
+                    </span>
+                    {r.status && <span className="text-[12px] text-[#909296]">{statusLabel[r.status] || r.status}</span>}
+                  </div>
+                  {!r.status && (
+                    <OutlineButton
+                      small
+                      disabled={busy !== null}
+                      onClick={() => (armed === declareKey ? act('proposeWar', { target: r.id }) : arm(declareKey))}
+                    >
+                      {armed === declareKey ? t('wars.declare_confirm') : t('wars.declare_action')}
+                      <Icon name="swords" className="w-3.5 h-3.5" strokeWidth={1.75} />
+                    </OutlineButton>
+                  )}
+                </Card>
+              )
+            })
+          )}
+          <p className="px-1 text-[12px] leading-relaxed text-[#909296]">{t('wars.declare_hint')}</p>
+        </div>
+      )}
+    </div>
+  )
+}
+
 export default function GangPanel({ data, t, onClose, dispatch }) {
   const inGang = data.inGang
   const gang = data.gang
 
   const tabs = useMemo(() => {
     if (inGang) {
-      return [
+      const list = [
         { id: 'overview', icon: 'grid', label: t('tabs.overview') },
         { id: 'members', icon: 'users', label: t('tabs.members'), count: gang.memberCount },
-        { id: 'settings', icon: 'gear', label: t('tabs.settings') },
       ]
+      if (data.turf) {
+        list.push({ id: 'turfs', icon: 'map', label: t('tabs.turfs') })
+        list.push({ id: 'wars', icon: 'swords', label: t('tabs.wars'), count: arr(data.turf.wars).length })
+      }
+      list.push({ id: 'settings', icon: 'gear', label: t('tabs.settings') })
+      return list
     }
     return [
       { id: 'create', icon: 'plus', label: t('tabs.create') },
-      { id: 'invites', icon: 'mail', label: t('tabs.invites'), count: (data.invites || []).length },
+      { id: 'invites', icon: 'mail', label: t('tabs.invites'), count: arr(data.invites).length },
     ]
-  }, [inGang, gang, data.invites, t])
+  }, [inGang, gang, data.turf, data.invites, t])
 
   // Tab switching runs in two phases: the sidebar highlights the target
   // immediately, the old content plays its exit animation, then the content
   // swaps and plays the entrance (same pattern as the rentals panel).
-  const [activeTab, setActiveTab] = useState(tabs[0].id)
-  const [shownTab, setShownTab] = useState(tabs[0].id)
+  // ?tab=<id> preselects a tab — dev/browser previews only; the CEF url has
+  // no query string so in-game behavior is unchanged.
+  const urlTab = new URLSearchParams(window.location.search).get('tab')
+  const firstTab = tabs.some((tab) => tab.id === urlTab) ? urlTab : tabs[0].id
+  const [activeTab, setActiveTab] = useState(firstTab)
+  const [shownTab, setShownTab] = useState(firstTab)
   const [tabAnim, setTabAnim] = useState('in')
-  const targetRef = useRef(tabs[0].id)
+  const targetRef = useRef(firstTab)
 
   // Mode flips (created / joined / left a gang) reset to the first tab.
+  // Compare against the previous value instead of skipping the first run —
+  // StrictMode double-invokes effects, which a didMount flag mishandles.
+  const prevInGang = useRef(inGang)
   useEffect(() => {
+    if (prevInGang.current === inGang) return
+    prevInGang.current = inGang
     targetRef.current = tabs[0].id
     setActiveTab(tabs[0].id)
     setShownTab(tabs[0].id)
@@ -379,8 +853,8 @@ export default function GangPanel({ data, t, onClose, dispatch }) {
   return (
     <div className="pointer-events-auto absolute inset-0 flex items-center justify-center p-6">
       <div
-        className="nex-panel-in relative w-[820px] max-w-full flex flex-col overflow-hidden rounded-[12px] border border-[#2c2e33] bg-[#1a1b1e] text-[#c1c2c5] shadow-[0_20px_60px_rgba(0,0,0,0.65)]"
-        style={{ height: 'min(540px, 88vh)' }}
+        className="nex-panel-in relative w-[920px] max-w-full flex flex-col overflow-hidden rounded-[12px] border border-[#2c2e33] bg-[#1a1b1e] text-[#c1c2c5] shadow-[0_20px_60px_rgba(0,0,0,0.65)]"
+        style={{ height: 'min(620px, 90vh)' }}
       >
         {/* Header */}
         <div className="flex items-center justify-between h-[56px] px-4 border-b border-[#2c2e33] bg-[#141517] flex-shrink-0">
@@ -433,6 +907,20 @@ export default function GangPanel({ data, t, onClose, dispatch }) {
               {inGang && shownTab === 'members' && (
                 <MembersTab gang={gang} t={t} busy={busy} act={act} armed={armed} arm={arm} />
               )}
+              {inGang && shownTab === 'turfs' && data.turf && (
+                <TurfsTab
+                  turf={data.turf}
+                  t={t}
+                  busy={busy}
+                  act={act}
+                  armed={armed}
+                  arm={arm}
+                  currency={data.currency}
+                />
+              )}
+              {inGang && shownTab === 'wars' && data.turf && (
+                <WarsTab turf={data.turf} t={t} busy={busy} act={act} armed={armed} arm={arm} />
+              )}
               {inGang && shownTab === 'settings' && (
                 <SettingsTab gang={gang} t={t} busy={busy} act={act} armed={armed} arm={arm} />
               )}
@@ -440,7 +928,7 @@ export default function GangPanel({ data, t, onClose, dispatch }) {
                 <CreateTab creation={data.creation} currency={data.currency} t={t} busy={busy} act={act} />
               )}
               {!inGang && shownTab === 'invites' && (
-                <InvitesTab invites={data.invites || []} t={t} busy={busy} act={act} />
+                <InvitesTab invites={arr(data.invites)} t={t} busy={busy} act={act} />
               )}
             </div>
 

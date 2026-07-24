@@ -4,7 +4,7 @@ lua54 'yes'
 
 name 'nexdev_gangs'
 author 'nex.dev'
-description 'Gang system with third-eye player interactions (carry, escort, trunk)'
+description 'Gang system: tablet panel with turf heat map + wars, and third-eye player interactions (carry, escort, trunk, ziptie, head bag)'
 version '1.0.0'
 
 ui_page 'web/dist/index.html'
@@ -18,6 +18,7 @@ client_scripts {
     'client/callback.lua',
     'client/panel.lua',
     'client/interact.lua',
+    'client/turfs.lua',
     'client/main.lua',
 }
 
@@ -26,6 +27,7 @@ server_scripts {
     'server/bridge.lua',
     'server/callback.lua',
     'server/gangs.lua',
+    'server/turfs.lua',
     'server/interact.lua',
 }
 

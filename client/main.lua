@@ -4,6 +4,7 @@
 
 local function selfFree()
     return not Interact.carrying and not Interact.heldBy and not Interact.trunkNetId
+        and not Interact.ziptied and not Interact.bagged
 end
 
 local INVITE_ERRORS = {
@@ -73,6 +74,56 @@ CreateThread(function()
                 return selfFree() and Interact.CanBeVictim(entity)
             end,
             onSelect = function(entity) Interact.StartHold(entity, 'escort') end,
+        }
+    end
+
+    if Config.Interact.Ziptie.Enabled then
+        playerOptions[#playerOptions + 1] = {
+            name = 'nexdev_gangs_ziptie',
+            label = 'Ziptie',
+            icon = 'fa-solid fa-handcuffs',
+            canInteract = function(entity)
+                local sid = Interact.ServerId(entity)
+                return sid ~= nil and selfFree()
+                    and not Player(sid).state.nex_ziptied
+                    and Interact.CanBeVictim(entity)
+            end,
+            onSelect = Interact.Ziptie,
+        }
+        playerOptions[#playerOptions + 1] = {
+            name = 'nexdev_gangs_cut_ziptie',
+            label = 'Cut zipties',
+            icon = 'fa-solid fa-scissors',
+            canInteract = function(entity)
+                local sid = Interact.ServerId(entity)
+                return sid ~= nil and selfFree() and Player(sid).state.nex_ziptied == true
+            end,
+            onSelect = Interact.CutZiptie,
+        }
+    end
+
+    if Config.Interact.Bag.Enabled then
+        playerOptions[#playerOptions + 1] = {
+            name = 'nexdev_gangs_bag',
+            label = 'Bag head',
+            icon = 'fa-solid fa-sack-xmark',
+            canInteract = function(entity)
+                local sid = Interact.ServerId(entity)
+                return sid ~= nil and selfFree()
+                    and not Player(sid).state.nex_bagged
+                    and Interact.CanBeVictim(entity)
+            end,
+            onSelect = Interact.BagHead,
+        }
+        playerOptions[#playerOptions + 1] = {
+            name = 'nexdev_gangs_unbag',
+            label = 'Remove bag',
+            icon = 'fa-solid fa-eye',
+            canInteract = function(entity)
+                local sid = Interact.ServerId(entity)
+                return sid ~= nil and selfFree() and Player(sid).state.nex_bagged == true
+            end,
+            onSelect = Interact.UnbagHead,
         }
     end
 

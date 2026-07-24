@@ -1,12 +1,14 @@
--- Carry / escort / trunk mechanics. The server owns the pairing state; this
+-- Carry / escort / trunk / ziptie / head-bag mechanics. The server owns the pairing state; this
 -- file does the world work (attach, anims, doors) on both sides of every
 -- interaction. Victims run their own attach logic because entity attachment
 -- must happen on the entity's owning client.
 Interact = {
-    carrying   = nil, -- serverId I am carrying/escorting
-    mode       = nil, -- 'carry' | 'escort'
-    heldBy     = nil, -- serverId carrying/escorting me
-    trunkNetId = nil, -- vehicle netId whose trunk I am in
+    carrying   = nil,   -- serverId I am carrying/escorting
+    mode       = nil,   -- 'carry' | 'escort'
+    heldBy     = nil,   -- serverId carrying/escorting me
+    trunkNetId = nil,   -- vehicle netId whose trunk I am in
+    ziptied    = false, -- my hands are tied
+    bagged     = false, -- I have a bag over my head
 }
 
 local TRUNK_DOOR = 5
@@ -24,6 +26,17 @@ local function loadAnim(dict)
     RequestAnimDict(dict)
     local deadline = GetGameTimer() + 5000
     while not HasAnimDictLoaded(dict) do
+        if GetGameTimer() > deadline then return false end
+        Wait(10)
+    end
+    return true
+end
+
+local function loadModel(model)
+    if HasModelLoaded(model) then return true end
+    RequestModel(model)
+    local deadline = GetGameTimer() + 5000
+    while not HasModelLoaded(model) do
         if GetGameTimer() > deadline then return false end
         Wait(10)
     end
@@ -310,6 +323,218 @@ RegisterNetEvent('nexdev_gangs:client:trunk', function(netId)
         end
         trunkExitVisuals(DoesEntityExist(veh) and veh or nil)
     end)
+end)
+
+-- ── Ziptie / head bag: actor side ───────────────────────────────────────────
+local APPLY_DICT, APPLY_ANIM = 'mp_arresting', 'a_uncuff'
+
+--- Upper-body anim + the same progress bar the trunk escape draws. Blocks the
+--- calling (target callback) thread until done.
+local function actionProgress(ms)
+    local ped = PlayerPedId()
+    if loadAnim(APPLY_DICT) then
+        TaskPlayAnim(ped, APPLY_DICT, APPLY_ANIM, 8.0, -8.0, -1, 49, 0, false, false, false)
+    end
+    local deadline = GetGameTimer() + ms
+    while GetGameTimer() < deadline do
+        local pct = 1.0 - (deadline - GetGameTimer()) / ms
+        DisableControlAction(0, 24, true)
+        DisableControlAction(0, 25, true)
+        DrawRect(0.5, 0.92, 0.16, 0.014, 20, 20, 20, 180)
+        DrawRect(0.5 - 0.08 * (1.0 - pct), 0.92, 0.16 * pct, 0.014, 255, 255, 255, 220)
+        Wait(0)
+    end
+    StopAnimTask(ped, APPLY_DICT, APPLY_ANIM, 4.0)
+end
+
+--- Runs one apply/free action: progress, server callback, notify. The server
+--- re-validates distance after the progress, so a victim who walked away
+--- simply fails with too_far.
+local function restraintAction(targetPed, cbName, seconds, messages)
+    local serverId = Interact.ServerId(targetPed)
+    if not serverId then return end
+    actionProgress(math.floor((seconds or 0) * 1000))
+    local res = Callback.Await(cbName, { target = serverId })
+    if res and res.ok then
+        Bridge.Notify(messages.ok, 'success')
+    else
+        local msg = messages[res and res.error] or 'You cannot do that right now'
+        Bridge.Notify(msg, 'error')
+    end
+end
+
+function Interact.Ziptie(targetPed)
+    restraintAction(targetPed, 'interact:ziptie', Config.Interact.Ziptie.ApplySeconds, {
+        ok      = 'Zipties on',
+        already = 'They are already ziptied',
+        too_far = 'Too far away',
+        no_item = 'You need a ziptie',
+    })
+end
+
+function Interact.CutZiptie(targetPed)
+    restraintAction(targetPed, 'interact:unziptie', Config.Interact.Ziptie.CutSeconds, {
+        ok             = 'Zipties cut',
+        not_restrained = 'They are not ziptied',
+        too_far        = 'Too far away',
+    })
+end
+
+function Interact.BagHead(targetPed)
+    restraintAction(targetPed, 'interact:bag', Config.Interact.Bag.ApplySeconds, {
+        ok      = 'Bag on',
+        already = 'They already have a bag on',
+        too_far = 'Too far away',
+        no_item = 'You need a bag',
+    })
+end
+
+function Interact.UnbagHead(targetPed)
+    restraintAction(targetPed, 'interact:unbag', Config.Interact.Bag.ApplySeconds, {
+        ok             = 'Bag removed',
+        not_restrained = 'They have no bag on',
+        too_far        = 'Too far away',
+    })
+end
+
+-- ── Victim side: ziptied ────────────────────────────────────────────────────
+local ZIPTIE_DICT, ZIPTIE_ANIM = 'mp_arresting', 'idle'
+
+RegisterNetEvent('nexdev_gangs:client:ziptied', function(on)
+    if not on then
+        Interact.ziptied = false -- the loop below stops the anim on its way out
+        return
+    end
+    if Interact.ziptied then return end
+    Interact.ziptied = true
+
+    CreateThread(function()
+        local escape = Config.Interact.Ziptie.Escape
+        local holdMs, escaping = 0, false
+
+        while Interact.ziptied do
+            local ped = PlayerPedId()
+
+            -- Hands are tied: no weapons, fighting, sprinting, jumping, or
+            -- getting in/out of vehicles on your own.
+            DisablePlayerFiring(PlayerId(), true)
+            DisableControlAction(0, 24, true)  -- attack
+            DisableControlAction(0, 25, true)  -- aim
+            DisableControlAction(0, 21, true)  -- sprint
+            DisableControlAction(0, 22, true)  -- jump
+            DisableControlAction(0, 23, true)  -- enter vehicle
+            DisableControlAction(0, 75, true)  -- exit vehicle
+            DisableControlAction(0, 37, true)  -- weapon wheel
+            DisableControlAction(0, 44, true)  -- take cover
+            DisableControlAction(0, 45, true)  -- reload
+            DisableControlAction(0, 140, true) -- melee light
+            DisableControlAction(0, 141, true) -- melee heavy
+            DisableControlAction(0, 142, true) -- melee alternate
+            DisableControlAction(0, 143, true) -- melee block
+            DisableControlAction(0, 38, true)  -- E, reused for the struggle below
+            SetCurrentPedWeapon(ped, `WEAPON_UNARMED`, true)
+
+            -- The held/trunk loops own visuals and controls while active; we
+            -- only run ours when standing free.
+            local free = not Interact.heldBy and not Interact.trunkNetId
+            if free and not IsEntityDead(ped) then
+                if not IsPedInAnyVehicle(ped, true)
+                    and not IsEntityPlayingAnim(ped, ZIPTIE_DICT, ZIPTIE_ANIM, 3)
+                    and loadAnim(ZIPTIE_DICT) then
+                    TaskPlayAnim(ped, ZIPTIE_DICT, ZIPTIE_ANIM, 8.0, -8.0, -1, 49, 0, false, false, false)
+                end
+
+                if escape.Enabled and not escaping then
+                    displayHelp('Hold ~INPUT_CONTEXT~ to struggle out of the zipties')
+                    if IsDisabledControlPressed(0, 38) then
+                        holdMs = holdMs + GetFrameTime() * 1000
+                        local pct = math.min(1.0, holdMs / (escape.HoldSeconds * 1000))
+                        DrawRect(0.5, 0.92, 0.16, 0.014, 20, 20, 20, 180)
+                        DrawRect(0.5 - 0.08 * (1.0 - pct), 0.92, 0.16 * pct, 0.014, 255, 255, 255, 220)
+                        if pct >= 1.0 then
+                            escaping = true
+                            CreateThread(function()
+                                local res = Callback.Await('interact:ziptieEscape')
+                                -- Refused (config changed mid-hold) — allow retrying.
+                                if not res or not res.ok then escaping = false end
+                            end)
+                        end
+                    else
+                        holdMs = 0
+                    end
+                end
+            end
+            Wait(0)
+        end
+        StopAnimTask(PlayerPedId(), ZIPTIE_DICT, ZIPTIE_ANIM, 4.0)
+    end)
+end)
+
+-- ── Victim side: bagged ─────────────────────────────────────────────────────
+RegisterNetEvent('nexdev_gangs:client:bagged', function(on)
+    if not on then
+        Interact.bagged = false
+        return
+    end
+    if Interact.bagged then return end
+    Interact.bagged = true
+
+    CreateThread(function()
+        while Interact.bagged do
+            DrawRect(0.5, 0.5, 2.0, 2.0, 0, 0, 0, 250)
+            Wait(0)
+        end
+    end)
+end)
+
+-- ── Bag prop rendering (every client) ───────────────────────────────────────
+-- Attachments only bind on the creating client, so each client attaches its
+-- own local (non-networked) bag prop to any player whose `nex_bagged` state
+-- bag is set. The loop self-heals across respawns and streaming.
+local bagProps = {} -- player index -> object handle
+local BAG_BONE = 12844 -- IK_Head
+
+local function removeBagProp(idx)
+    local obj = bagProps[idx]
+    bagProps[idx] = nil
+    if obj and DoesEntityExist(obj) then DeleteEntity(obj) end
+end
+
+CreateThread(function()
+    if not Config.Interact.Bag.Enabled then return end
+    local model = joaat(Config.Interact.Bag.Prop)
+    while true do
+        Wait(500)
+        local seen = {}
+        for _, idx in ipairs(GetActivePlayers()) do
+            seen[idx] = true
+            local ped = GetPlayerPed(idx)
+            local isBagged = Player(GetPlayerServerId(idx)).state.nex_bagged == true
+            local obj = bagProps[idx]
+            if isBagged and ped ~= 0 then
+                if (not obj or not DoesEntityExist(obj) or not IsEntityAttachedToEntity(obj, ped))
+                    and loadModel(model) then
+                    removeBagProp(idx)
+                    local pos = GetEntityCoords(ped)
+                    obj = CreateObject(model, pos.x, pos.y, pos.z + 0.2, false, false, false)
+                    AttachEntityToEntity(obj, ped, GetPedBoneIndex(ped, BAG_BONE),
+                        0.2, 0.04, 0.0, 0.0, 270.0, 60.0, true, true, false, true, 1, true)
+                    SetModelAsNoLongerNeeded(model)
+                    bagProps[idx] = obj
+                end
+            elseif obj then
+                removeBagProp(idx)
+            end
+        end
+        for idx in pairs(bagProps) do
+            if not seen[idx] then removeBagProp(idx) end
+        end
+    end
+end)
+
+AddEventHandler('onResourceStop', function(res)
+    if res ~= GetCurrentResourceName() then return end
+    for idx in pairs(bagProps) do removeBagProp(idx) end
 end)
 
 -- Manual release for the carrier ('/release' as a fallback next to the
