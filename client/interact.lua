@@ -152,28 +152,57 @@ local THROW_DICT, THROW_ANIM = 'pickup_object', 'pickup_low'
 
 -- Paired drag-into-van scene from the kidnap random event. guy1/girl are the
 -- halves we play (guy2 is the second kidnapper — swap it in if you prefer his
--- half). Both halves share one scene origin, so carrier and victim play at
--- the same world transform and stay aligned.
+-- half). These are scene-space anims with long authored root motion, so both
+-- halves must play at ONE shared scene origin — and that origin is solved so
+-- the drag ENDS at the boot (see Interact.KidnapScene), not guessed.
 local KIDNAP = {
-    dict    = 'random@kidnap_girl',
-    carrier = 'ig_1_guy1_drag_into_van',
-    victim  = 'ig_1_girl_drag_into_van',
-    backOff = 2.0,  -- scene origin: meters behind the rear bumper
-    cutoff  = 0.85, -- victim settles into the trunk at this fraction of the anim
-    maxMs   = 8000, -- hard cap on how long either half may hold the players
+    dict          = 'random@kidnap_girl',
+    carrier       = 'ig_1_guy1_drag_into_van',
+    victim        = 'ig_1_girl_drag_into_van',
+    backOff       = 1.0,  -- where the drag should END: meters behind the bumper
+    headingOffset = 0.0,  -- rotate the whole scene relative to the vehicle
+    cutoff        = 0.85, -- victim settles into the trunk at this anim fraction
+    maxMs         = 9000, -- hard cap on how long the drag may hold the players
 }
-
---- Shared world transform for the kidnap scene, derived from the vehicle so
---- both clients compute the same thing. Heading matches the vehicle: standing
---- behind the boot facing it.
-function Interact.KidnapScene(veh)
-    local dims = GetModelDimensions(GetEntityModel(veh))
-    local origin = GetOffsetFromEntityInWorldCoords(veh, 0.0, dims.y - KIDNAP.backOff, 0.0)
-    return origin, GetEntityHeading(veh)
-end
 
 local function kidnapUsable(anim)
     return loadAnim(KIDNAP.dict) and GetAnimDuration(KIDNAP.dict, anim) > 0
+end
+
+--- Phase at which the victim transfers into the trunk: the configured cutoff,
+--- pulled earlier if the time cap truncates the anim. Deterministic, so both
+--- clients agree.
+local function kidnapPhase(anim)
+    local dur = GetAnimDuration(KIDNAP.dict, anim)
+    if dur <= 0 then return KIDNAP.cutoff end
+    return math.min(KIDNAP.cutoff, (KIDNAP.maxMs / 1000) / dur)
+end
+
+--- Shared scene transform, derived only from the vehicle so carrier and
+--- victim compute the same thing. The origin is anchored by the endpoint:
+--- evaluate where the carrier's half would put him at the transfer phase for
+--- a trial origin, then shift the origin by the error so the drag actually
+--- finishes at the boot.
+function Interact.KidnapScene(veh)
+    local dims = GetModelDimensions(GetEntityModel(veh))
+    local target = GetOffsetFromEntityInWorldCoords(veh, 0.0, dims.y - KIDNAP.backOff, 0.0)
+    local heading = (GetEntityHeading(veh) + KIDNAP.headingOffset) % 360.0
+    local endPos = GetAnimInitialOffsetPosition(KIDNAP.dict, KIDNAP.carrier,
+        target.x, target.y, target.z, 0.0, 0.0, heading, kidnapPhase(KIDNAP.carrier), 2)
+    local origin = vector3(target.x * 2 - endPos.x, target.y * 2 - endPos.y, target.z)
+    if Config.Debug then
+        print(('[nexdev_gangs] kidnap scene: target %.1f,%.1f end %.1f,%.1f origin %.1f,%.1f h %.0f')
+            :format(target.x, target.y, endPos.x, endPos.y, origin.x, origin.y, heading))
+    end
+    return origin, heading
+end
+
+--- Where the carrier's half starts (phase 0) — the walk-to point, so the anim
+--- picks up without a visible snap.
+function Interact.KidnapStart(veh)
+    local origin, heading = Interact.KidnapScene(veh)
+    return GetAnimInitialOffsetPosition(KIDNAP.dict, KIDNAP.carrier,
+        origin.x, origin.y, origin.z, 0.0, 0.0, heading, 0.0, 2)
 end
 
 --- Puts `targetPed` (or the player currently carried) into `veh`'s trunk.
@@ -206,9 +235,14 @@ function Interact.PutInTrunk(targetPed, veh)
             end
         end)
 
+        kidnap = style == 'kidnap' and kidnapUsable(KIDNAP.carrier) and kidnapUsable(KIDNAP.victim)
+
         local ped = PlayerPedId()
         local dims = GetModelDimensions(GetEntityModel(veh))
-        local stand = GetOffsetFromEntityInWorldCoords(veh, 0.0, dims.y - 0.9, 0.0)
+        -- Kidnap scene: walk to the anim's authored start point so playback
+        -- picks up without a snap. Heave: just get behind the bumper.
+        local stand = kidnap and Interact.KidnapStart(veh)
+            or GetOffsetFromEntityInWorldCoords(veh, 0.0, dims.y - 0.9, 0.0)
         if #(GetEntityCoords(ped) - stand) > 1.2 then
             TaskFollowNavMeshToCoord(ped, stand.x, stand.y, stand.z, 1.0, 4000, 0.3, false, 0.0)
             local deadline = GetGameTimer() + 4000
@@ -224,12 +258,13 @@ function Interact.PutInTrunk(targetPed, veh)
         end
 
         ped = PlayerPedId()
-        TaskTurnPedToFaceEntity(ped, veh, 500)
-        Wait(550)
+        if not kidnap then
+            TaskTurnPedToFaceEntity(ped, veh, 500)
+            Wait(550)
+        end
         SetVehicleDoorOpen(veh, TRUNK_DOOR, false, false)
         Wait(150)
 
-        kidnap = style == 'kidnap' and kidnapUsable(KIDNAP.carrier)
         if not kidnap then
             -- Heave: bend now, hand the victim off at the bottom of the bend.
             heaved = true
@@ -257,12 +292,18 @@ function Interact.PutInTrunk(targetPed, veh)
             TaskPlayAnimAdvanced(ped, KIDNAP.dict, KIDNAP.carrier,
                 origin.x, origin.y, origin.z, 0.0, 0.0, heading,
                 4.0, -4.0, -1, 0, 0.0, 2, 0)
-            local ms = math.min(KIDNAP.maxMs, math.floor(GetAnimDuration(KIDNAP.dict, KIDNAP.carrier) * 1000))
+            local ms = math.floor(GetAnimDuration(KIDNAP.dict, KIDNAP.carrier)
+                * kidnapPhase(KIDNAP.carrier) * 1000) + 400
+            if Config.Debug then
+                print(('[nexdev_gangs] kidnap carrier: dur %.1fs playing %dms')
+                    :format(GetAnimDuration(KIDNAP.dict, KIDNAP.carrier), ms))
+            end
             local deadline = GetGameTimer() + ms
             while GetGameTimer() < deadline do
                 disableControls()
                 Wait(0)
             end
+            StopAnimTask(PlayerPedId(), KIDNAP.dict, KIDNAP.carrier, 2.0)
         elseif heaved then
             Wait(800) -- let the heave play out before unlocking the pose flag
         end
@@ -389,7 +430,7 @@ RegisterNetEvent('nexdev_gangs:client:trunk', function(netId, style)
         if style == 'kidnap' and loadAnim(KIDNAP.dict)
             and GetAnimDuration(KIDNAP.dict, KIDNAP.victim) > 0 then
             dragged = true
-            Wait(120) -- let the held-loop cleanup finish detaching/clearing us
+            Wait(250) -- let the held-loop cleanup finish detaching/clearing us
             SetVehicleDoorOpen(veh, TRUNK_DOOR, false, false)
             local origin, heading = Interact.KidnapScene(veh)
             ped = PlayerPedId()
@@ -397,8 +438,12 @@ RegisterNetEvent('nexdev_gangs:client:trunk', function(netId, style)
             TaskPlayAnimAdvanced(ped, KIDNAP.dict, KIDNAP.victim,
                 origin.x, origin.y, origin.z, 0.0, 0.0, heading,
                 4.0, -4.0, -1, 0, 0.0, 2, 0)
-            local ms = math.min(KIDNAP.maxMs,
-                math.floor(GetAnimDuration(KIDNAP.dict, KIDNAP.victim) * KIDNAP.cutoff * 1000))
+            local ms = math.floor(GetAnimDuration(KIDNAP.dict, KIDNAP.victim)
+                * kidnapPhase(KIDNAP.victim) * 1000)
+            if Config.Debug then
+                print(('[nexdev_gangs] kidnap victim: dur %.1fs playing %dms')
+                    :format(GetAnimDuration(KIDNAP.dict, KIDNAP.victim), ms))
+            end
             local dragEnd = GetGameTimer() + ms
             while GetGameTimer() < dragEnd and Interact.trunkNetId == netId do
                 disableControls()
