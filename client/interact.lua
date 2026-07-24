@@ -171,12 +171,32 @@ local function kidnapUsable(anim)
     return loadAnim(KIDNAP.dict) and GetAnimDuration(KIDNAP.dict, anim) > 0
 end
 
---- Scene transform: the vehicle itself (plus tuning offsets), derived only
---- from the vehicle so carrier and victim compute the same thing.
+--- Scene transform, derived only from the vehicle so carrier and victim
+--- compute the same thing. The scene was authored around a Burrito van, so a
+--- raw vehicle anchor puts the door plane inside shorter cars — instead the
+--- scene is shifted so the VICTIM's position at the transfer phase lands just
+--- behind this vehicle's rear bumper, whatever its size.
 function Interact.KidnapScene(veh)
-    local pos = GetOffsetFromEntityInWorldCoords(veh, KIDNAP.offset.x, KIDNAP.offset.y, KIDNAP.offset.z)
+    local pos = GetEntityCoords(veh)
     local rot = GetEntityRotation(veh, 2)
-    return pos, vector3(rot.x, rot.y, (rot.z + KIDNAP.headingOffset) % 360.0)
+    rot = vector3(rot.x, rot.y, (rot.z + KIDNAP.headingOffset) % 360.0)
+
+    local shift = vector3(0.0, 0.0, 0.0)
+    if loadAnim(KIDNAP.dict) then
+        local dims = GetModelDimensions(GetEntityModel(veh))
+        local want = GetOffsetFromEntityInWorldCoords(veh, 0.0, dims.y - 0.4, 0.0)
+        local got = GetAnimInitialOffsetPosition(KIDNAP.dict, KIDNAP.victim,
+            pos.x, pos.y, pos.z, rot.x, rot.y, rot.z, KIDNAP.cutoff, 2)
+        shift = vector3(want.x - got.x, want.y - got.y, 0.0)
+    end
+    -- Manual tweak on top, in vehicle-local axes.
+    local tweak = GetOffsetFromEntityInWorldCoords(veh, KIDNAP.offset.x, KIDNAP.offset.y, 0.0) - pos
+    local origin = pos + shift + vector3(tweak.x, tweak.y, KIDNAP.offset.z)
+    if Config.Debug then
+        print(('[nexdev_gangs] kidnap anchor: shift %.2f,%.2f origin %.1f,%.1f,%.1f')
+            :format(shift.x, shift.y, origin.x, origin.y, origin.z))
+    end
+    return origin, rot
 end
 
 --- Starts our ped's half of the scene; returns the local scene handle.
