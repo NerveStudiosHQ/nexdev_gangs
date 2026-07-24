@@ -184,17 +184,30 @@ function Interact.KidnapScene(veh)
     local shift = vector3(0.0, 0.0, 0.0)
     if loadAnim(KIDNAP.dict) then
         local dims = GetModelDimensions(GetEntityModel(veh))
+        -- XY: land the victim's transfer-phase position at the trunk lip.
         local want = GetOffsetFromEntityInWorldCoords(veh, 0.0, dims.y - 0.4, 0.0)
         local got = GetAnimInitialOffsetPosition(KIDNAP.dict, KIDNAP.victim,
             pos.x, pos.y, pos.z, rot.x, rot.y, rot.z, KIDNAP.cutoff, 2)
-        shift = vector3(want.x - got.x, want.y - got.y, 0.0)
+        local sx, sy = want.x - got.x, want.y - got.y
+        -- Z: the victim's phase-0 pose is standing in the street, so shift the
+        -- scene until that pose's feet are on the actual ground. A standing
+        -- ped's entity root sits ~1m above its feet. This kills the per-model
+        -- origin-height difference that sinks/floats the actors.
+        local sz = 0.0
+        local start = GetAnimInitialOffsetPosition(KIDNAP.dict, KIDNAP.victim,
+            pos.x, pos.y, pos.z, rot.x, rot.y, rot.z, 0.0, 2)
+        local found, groundZ = GetGroundZFor_3dCoord(start.x + sx, start.y + sy, start.z + 1.5, false)
+        if found then
+            sz = (groundZ + 1.0) - start.z
+        end
+        shift = vector3(sx, sy, sz)
     end
     -- Manual tweak on top, in vehicle-local axes.
     local tweak = GetOffsetFromEntityInWorldCoords(veh, KIDNAP.offset.x, KIDNAP.offset.y, 0.0) - pos
     local origin = pos + shift + vector3(tweak.x, tweak.y, KIDNAP.offset.z)
     if Config.Debug then
-        print(('[nexdev_gangs] kidnap anchor: shift %.2f,%.2f origin %.1f,%.1f,%.1f')
-            :format(shift.x, shift.y, origin.x, origin.y, origin.z))
+        print(('[nexdev_gangs] kidnap anchor: shift %.2f,%.2f,%.2f origin %.1f,%.1f,%.1f')
+            :format(shift.x, shift.y, shift.z, origin.x, origin.y, origin.z))
     end
     return origin, rot
 end
