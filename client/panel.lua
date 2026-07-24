@@ -25,11 +25,19 @@ local function tabletOn()
     if not HasAnimDictLoaded(TABLET_DICT) or not HasModelLoaded(model) then return end
 
     local pos = GetEntityCoords(ped)
-    tabletObj = CreateObject(model, pos.x, pos.y, pos.z + 0.2, false, false, false)
-    AttachEntityToEntity(tabletObj, ped, GetPedBoneIndex(ped, 28004),
-        0.03, 0.002, 0.0, 10.0, 160.0, 0.0, true, true, false, true, 1, true)
+    tabletObj = CreateObject(model, pos.x, pos.y, pos.z + 0.2, true, true, false)
+    if not tabletObj or tabletObj == 0 or not DoesEntityExist(tabletObj) then
+        if Config.Debug then print('[nexdev_gangs] tablet prop failed to create') end
+        tabletObj = nil
+        return
+    end
+    AttachEntityToEntity(tabletObj, ped, GetPedBoneIndex(ped, 60309),
+        0.03, 0.002, -0.0, 10.0, 160.0, 0.0, true, false, false, false, 2, true)
     SetModelAsNoLongerNeeded(model)
     TaskPlayAnim(ped, TABLET_DICT, TABLET_ANIM, 3.0, 3.0, -1, 49, 0, false, false, false)
+    if Config.Debug then
+        print(('[nexdev_gangs] tablet prop %d attached'):format(tabletObj))
+    end
 end
 
 local function tabletOff()
