@@ -447,8 +447,8 @@ function TurfMap({ zones, selected, onSelect }) {
           const y = uy(z.y)
           const r = Math.max(ur(z.radius), 11 * k)
           const isSel = selected === z.id
-          const stroke = z.mine ? '#ffffff' : z.owner ? '#c1c2c5' : '#ffffff'
-          const fillOpacity = z.owner ? (z.mine ? 0.2 + z.heat * 0.4 : 0.1 + z.heat * 0.25) : 0.05
+          const col = z.owner && z.owner.color ? `rgb(${z.owner.color.r},${z.owner.color.g},${z.owner.color.b})` : '#ffffff'
+          const fillOpacity = z.owner ? (z.mine ? 0.3 + z.heat * 0.35 : 0.18 + z.heat * 0.3) : 0.05
           return (
             <g
               key={z.id}
@@ -462,13 +462,24 @@ function TurfMap({ zones, selected, onSelect }) {
                 cx={x}
                 cy={y}
                 r={r}
-                fill="#ffffff"
+                fill={col}
                 fillOpacity={fillOpacity}
-                stroke={isSel ? '#ffffff' : stroke}
+                stroke={isSel ? '#ffffff' : col}
                 strokeOpacity={z.owner || isSel ? 1 : 0.55}
                 strokeWidth={(isSel ? 2.5 : 1.5) * k}
                 strokeDasharray={z.owner ? undefined : `${5 * k} ${5 * k}`}
               />
+              {z.mine && !isSel && (
+                <circle
+                  cx={x}
+                  cy={y}
+                  r={r + 3 * k}
+                  fill="none"
+                  stroke="#ffffff"
+                  strokeOpacity="0.85"
+                  strokeWidth={1.25 * k}
+                />
+              )}
               <text
                 x={x}
                 y={y}
@@ -533,7 +544,17 @@ function TurfsTab({ turf, t, busy, act, armed, arm, currency }) {
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[13px] font-semibold text-white truncate">{z.label}</span>
+                  <span className="flex items-center gap-1.5 min-w-0">
+                    <span
+                      className="h-2 w-2 rounded-full flex-shrink-0"
+                      style={{
+                        background: z.owner && z.owner.color
+                          ? `rgb(${z.owner.color.r},${z.owner.color.g},${z.owner.color.b})`
+                          : '#5c5f66',
+                      }}
+                    />
+                    <span className="text-[13px] font-semibold text-white truncate">{z.label}</span>
+                  </span>
                   <span className="text-[12px] text-[#909296] tabular-nums flex-shrink-0">
                     {Math.round(z.heat * 100)}%
                   </span>
@@ -553,10 +574,11 @@ function TurfsTab({ turf, t, busy, act, armed, arm, currency }) {
                         <span className="w-10 text-[11px] font-semibold text-[#c1c2c5] truncate">[{s.tag}]</span>
                         <div className="flex-1 h-1.5 rounded-full bg-[#141517] overflow-hidden">
                           <div
-                            className="h-full rounded-full bg-white"
+                            className="h-full rounded-full"
                             style={{
                               width: `${Math.min(100, (s.pts / s.max) * 100)}%`,
-                              opacity: z.owner && s.id === z.owner.id ? 1 : 0.35,
+                              background: s.color ? `rgb(${s.color.r},${s.color.g},${s.color.b})` : '#ffffff',
+                              opacity: z.owner && s.id === z.owner.id ? 1 : 0.45,
                             }}
                           />
                         </div>
@@ -863,8 +885,14 @@ export default function GangPanel({ data, t, onClose, dispatch }) {
               <Icon name="shield" className="w-[18px] h-[18px]" strokeWidth={1.75} />
             </div>
             <div className="flex flex-col leading-tight">
-              <span className="text-[14px] font-semibold text-white whitespace-nowrap">
+              <span className="flex items-center gap-2 text-[14px] font-semibold text-white whitespace-nowrap">
                 {inGang ? gang.name : t('title')}
+                {inGang && gang.color && (
+                  <span
+                    className="h-2.5 w-2.5 rounded-full"
+                    style={{ background: `rgb(${gang.color.r},${gang.color.g},${gang.color.b})` }}
+                  />
+                )}
               </span>
               <span className="text-[11px] text-[#909296] whitespace-nowrap">
                 {inGang ? `[${gang.tag}] · ${gang.ranks[gang.myRank - 1] || ''}` : t('no_gang_title')}

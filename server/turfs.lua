@@ -13,6 +13,7 @@ Turfs = {}
 if not Config.Turf.Enabled then
     function Turfs.PanelPayload() return nil end
     function Turfs.OnGangRemoved() end
+    function Turfs.Broadcast() end
     return
 end
 
@@ -136,6 +137,7 @@ local function mapSnapshot()
             radius = z.radius,
             owner  = g and owner or nil,
             tag    = g and g.tag or nil,
+            color  = g and Gangs.ColorOf(owner) or nil,
             heat   = g and math.min(1.0, pts / Config.Turf.MaxInfluence) or 0.0,
         }
     end
@@ -144,6 +146,11 @@ end
 
 local function broadcastMap()
     TriggerClientEvent('nexdev_gangs:client:turfs', -1, mapSnapshot())
+end
+
+--- Public: gangs.lua re-broadcasts after admin recolors a gang.
+function Turfs.Broadcast()
+    broadcastMap()
 end
 
 Callback.Register('turf:getMap', function(_, _)
@@ -165,6 +172,7 @@ function Turfs.PanelPayload(viewerGangId, perms)
             if g then
                 standings[#standings + 1] = {
                     id = gangId, name = g.name, tag = g.tag,
+                    color = Gangs.ColorOf(gangId),
                     pts = math.floor(pts + 0.5),
                     max = Config.Turf.MaxInfluence,
                 }
@@ -178,7 +186,7 @@ function Turfs.PanelPayload(viewerGangId, perms)
             id = z.id, label = z.label,
             x = z.coords.x, y = z.coords.y, radius = z.radius,
             heat = og and math.min(1.0, ownerPts / Config.Turf.MaxInfluence) or 0.0,
-            owner = og and { id = owner, name = og.name, tag = og.tag } or nil,
+            owner = og and { id = owner, name = og.name, tag = og.tag, color = Gangs.ColorOf(owner) } or nil,
             mine = og ~= nil and owner == viewerGangId,
             custom = z.custom == true,
             mineCreated = z.createdBy ~= nil and z.createdBy == viewerGangId,

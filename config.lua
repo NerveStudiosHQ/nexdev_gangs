@@ -15,6 +15,10 @@ Config.CurrencySymbol = '$'
 Config.OpenCommand = 'gang'
 Config.OpenKey     = 'F7' -- '' disables the default binding
 
+-- Staff panel (create gangs with an RGB color picker, recolor, disband).
+-- Opening is validated server side against the ace `nexdev_gangs.admin`.
+Config.AdminCommand = 'gangadmin'
+
 -- The panel plays as a tablet: prop in hand + animation while it is open.
 Config.Tablet = {
     Enabled = true,

@@ -34,6 +34,15 @@ function Util.SanitizeGangName(str, min, max)
     return str
 end
 
+--- RGB color table { r, g, b } with each channel clamped to 0..255.
+function Util.SanitizeColor(c)
+    if type(c) ~= 'table' then return nil end
+    local r, g, b = tonumber(c.r), tonumber(c.g), tonumber(c.b)
+    if not r or not g or not b then return nil end
+    local function clamp(v) return math.max(0, math.min(255, math.floor(v))) end
+    return { r = clamp(r), g = clamp(g), b = clamp(b) }
+end
+
 --- Gang tags: alphanumeric only, uppercased.
 function Util.SanitizeTag(str, min, max)
     if type(str) ~= 'string' then return nil end

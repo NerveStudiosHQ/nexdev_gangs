@@ -102,6 +102,38 @@ for nuiName, cbName in pairs(actions) do
     end)
 end
 
+-- ── Admin panel (ace-gated server side) ─────────────────────────────────────
+function Panel.OpenAdmin()
+    if Panel.open then return end
+    local res = Callback.Await('admin:getPanel')
+    if not res or not res.ok then
+        Bridge.Notify('You do not have permission to do that', 'error')
+        return
+    end
+    Panel.open = true
+    SetNuiFocus(true, true)
+    SendNUIMessage({ action = 'openAdmin', data = res.adminData })
+    tabletOn()
+end
+
+-- Admin NUI actions skip updateSelf: their responses carry adminData, not the
+-- player's own gang payload.
+local adminActions = {
+    adminCreate  = 'admin:createGang',
+    adminColor   = 'admin:setColor',
+    adminDisband = 'admin:disband',
+}
+
+for nuiName, cbName in pairs(adminActions) do
+    RegisterNUICallback(nuiName, function(data, cb)
+        cb(Callback.Await(cbName, data) or { ok = false, error = 'generic' })
+    end)
+end
+
+RegisterCommand(Config.AdminCommand, function()
+    Panel.OpenAdmin()
+end, false)
+
 -- Server push after any gang mutation: refresh the target-option cache and,
 -- when the panel is open, the UI.
 RegisterNetEvent('nexdev_gangs:client:gangRefresh', function(data)

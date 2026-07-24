@@ -75,3 +75,24 @@ body {
 .nex-tab-out {
   animation: nexTabOut 0.14s ease-in forwards;
 }
+
+/* RGB sliders (admin gang-color picker). Track background is set inline as a
+   channel gradient; this only shapes the control. */
+.nex-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 3px;
+  outline: none;
+  cursor: pointer;
+}
+.nex-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 2px solid #141517;
+  cursor: pointer;
+}

@@ -100,6 +100,25 @@ function Gangs.Get(id)
     return id and gangs[id] or nil
 end
 
+-- Gangs created before colors existed fall back to a stable palette pick.
+local FALLBACK_COLORS = {
+    { r = 224, g = 50,  b = 50 },  { r = 255, g = 133, b = 85 },  { r = 240, g = 200, b = 80 },
+    { r = 114, g = 204, b = 114 }, { r = 0,   g = 150, b = 150 }, { r = 93,  g = 182, b = 229 },
+    { r = 171, g = 60,  b = 230 }, { r = 255, g = 105, b = 180 },
+}
+
+--- The gang's display color ({r,g,b}), always defined.
+function Gangs.ColorOf(id)
+    local gang = id and gangs[id] or nil
+    if gang and type(gang.color) == 'table' and tonumber(gang.color.r) then
+        return gang.color
+    end
+    if not id then return FALLBACK_COLORS[1] end
+    local sum = 0
+    for i = 1, #id do sum = sum + id:byte(i) end
+    return FALLBACK_COLORS[(sum % #FALLBACK_COLORS) + 1]
+end
+
 function Gangs.All()
     return gangs
 end
@@ -189,6 +208,7 @@ local function payloadFor(src)
                 id          = gang.id,
                 name        = gang.name,
                 tag         = gang.tag,
+                color       = Gangs.ColorOf(gang.id),
                 created     = gang.created,
                 maxMembers  = Config.Gang.MaxMembers,
                 memberCount = #members,
@@ -270,12 +290,13 @@ local function newGangId(name)
     return id
 end
 
-local function createGang(founderIdentifier, founderName, name, tag)
+local function createGang(founderIdentifier, founderName, name, tag, color)
     local id = newGangId(name)
     gangs[id] = {
         id      = id,
         name    = name,
         tag     = tag,
+        color   = color,
         created = os.time(),
         members = {
             [founderIdentifier] = { name = founderName, rank = BOSS_RANK, joined = os.time() },
@@ -510,6 +531,118 @@ Callback.Register('disbandGang', function(src, _)
     return { ok = true, data = payloadFor(src) }
 end)
 
+-- ── Admin panel (in game, ace `nexdev_gangs.admin`) ─────────────────────────
+--- Disband used by the admin panel and the console command: notifies every
+--- member (admin-initiated, so nobody is exempt) and cleans up turf state.
+local function forceDisband(gang)
+    local online = onlineMap()
+    local affected = {}
+    for memberId in pairs(gang.members) do
+        memberIndex[memberId] = nil
+        local memberSrc = online[memberId]
+        if memberSrc then
+            affected[#affected + 1] = memberSrc
+            Bridge.Notify(memberSrc, ('%s has been disbanded'):format(gang.name), 'error')
+        end
+    end
+    gangs[gang.id] = nil
+    if Turfs then Turfs.OnGangRemoved(gang.id) end
+    save()
+    pushRefresh(nil, affected)
+end
+
+local function adminPayload()
+    local players = {}
+    for _, srcStr in ipairs(GetPlayers()) do
+        local psrc = tonumber(srcStr)
+        if psrc then
+            local identifier = Bridge.GetIdentifier(psrc)
+            players[#players + 1] = {
+                id     = psrc,
+                name   = Bridge.GetCharName(psrc),
+                inGang = (identifier and memberIndex[identifier] ~= nil) or false,
+            }
+        end
+    end
+    table.sort(players, function(a, b) return a.id < b.id end)
+
+    local list = {}
+    for id, g in pairs(gangs) do
+        list[#list + 1] = {
+            id      = id,
+            name    = g.name,
+            tag     = g.tag,
+            color   = Gangs.ColorOf(id),
+            members = memberCount(g),
+        }
+    end
+    table.sort(list, function(a, b) return a.name < b.name end)
+    return { players = players, gangs = list }
+end
+
+local function adminAllowed(src)
+    return IsPlayerAceAllowed(src, 'nexdev_gangs.admin')
+end
+
+Callback.Register('admin:getPanel', function(src, _)
+    if not adminAllowed(src) then return { ok = false, error = 'no_permission' } end
+    return { ok = true, adminData = adminPayload() }
+end)
+
+Callback.Register('admin:createGang', function(src, payload)
+    if not adminAllowed(src) then return { ok = false, error = 'no_permission' } end
+    if type(payload) ~= 'table' then return { ok = false, error = 'bad_request' } end
+    if not Util.RateLimit(src, 'admin', 500) then return { ok = false, error = 'slow_down' } end
+
+    local target = tonumber(payload.target)
+    local c = Config.Creation
+    local name = Util.SanitizeGangName(payload.name, c.NameMin, c.NameMax)
+    local tag = Util.SanitizeTag(payload.tag, c.TagMin, c.TagMax)
+    local color = Util.SanitizeColor(payload.color)
+    if not target or not name or not tag then return { ok = false, error = 'bad_name' } end
+    if not GetPlayerName(target) then return { ok = false, error = 'bad_request' } end
+
+    for _, g in pairs(gangs) do
+        if g.name:lower() == name:lower() or g.tag == tag then
+            return { ok = false, error = 'name_taken' }
+        end
+    end
+
+    local identifier = Bridge.GetIdentifier(target)
+    if not identifier then return { ok = false, error = 'generic' } end
+    if memberIndex[identifier] then return { ok = false, error = 'target_in_gang' } end
+
+    local gang = createGang(identifier, Bridge.GetCharName(target), name, tag, color)
+    pushRefresh(gang)
+    Bridge.Notify(target, ('You are now the boss of %s [%s]'):format(gang.name, gang.tag), 'success')
+    Util.Debug(('admin create: %s by src %d'):format(gang.id, src))
+    return { ok = true, adminData = adminPayload() }
+end)
+
+Callback.Register('admin:setColor', function(src, payload)
+    if not adminAllowed(src) then return { ok = false, error = 'no_permission' } end
+    if type(payload) ~= 'table' then return { ok = false, error = 'bad_request' } end
+    local gang = gangs[payload.gangId or '']
+    local color = Util.SanitizeColor(payload.color)
+    if not gang or not color then return { ok = false, error = 'bad_request' } end
+
+    gang.color = color
+    save()
+    pushRefresh(gang)
+    if Turfs then Turfs.Broadcast() end -- recolor the map blips everywhere
+    return { ok = true, adminData = adminPayload() }
+end)
+
+Callback.Register('admin:disband', function(src, payload)
+    if not adminAllowed(src) then return { ok = false, error = 'no_permission' } end
+    if type(payload) ~= 'table' then return { ok = false, error = 'bad_request' } end
+    local gang = gangs[payload.gangId or '']
+    if not gang then return { ok = false, error = 'bad_request' } end
+    forceDisband(gang)
+    Util.Debug(('admin disband: %s by src %d'):format(payload.gangId, src))
+    return { ok = true, adminData = adminPayload() }
+end)
+
 -- ── Admin commands ──────────────────────────────────────────────────────────
 -- Server console / txAdmin always works; in-game players need the ace
 -- permission `nexdev_gangs.admin` (add_ace group.admin nexdev_gangs.admin allow).
@@ -555,19 +688,7 @@ RegisterCommand('gangs_disband', function(source, args)
     if not isAdmin(source) then return end
     local gang = gangs[args[1] or '']
     if not gang then reply(source, 'unknown gang id (see gangs_list)') return end
-    local online = onlineMap()
-    local affected = {}
-    for memberId in pairs(gang.members) do
-        memberIndex[memberId] = nil
-        local memberSrc = online[memberId]
-        if memberSrc then
-            affected[#affected + 1] = memberSrc
-            Bridge.Notify(memberSrc, ('%s has been disbanded'):format(gang.name), 'error')
-        end
-    end
-    gangs[gang.id] = nil
-    if Turfs then Turfs.OnGangRemoved(gang.id) end
-    save()
-    pushRefresh(nil, affected)
-    reply(source, ('disbanded %s'):format(gang.id))
+    local id = gang.id
+    forceDisband(gang)
+    reply(source, ('disbanded %s'):format(id))
 end, true)

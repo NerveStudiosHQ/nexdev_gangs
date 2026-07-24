@@ -12,10 +12,14 @@ third eye: invite them, carry or escort them, and stash them in vehicle trunks.
 - **Configurable rank ladder** with per-rank permissions (invite, kick,
   promote, disband, war). The founder holds the unique boss rank.
 - **Admin-only gang creation** (default): players cannot found gangs from the
-  panel. Admins create them with `gangs_create` from the server console /
-  txAdmin, or in game via the ace permission `nexdev_gangs.admin`
-  (`add_ace group.admin nexdev_gangs.admin allow`). Set
-  `Config.Creation.Enabled = true` to let players found gangs themselves.
+  panel. Staff with the ace permission `nexdev_gangs.admin`
+  (`add_ace group.admin nexdev_gangs.admin allow`) use the in-game **Gang
+  Admin panel** (`/gangadmin`): create a gang for an online player with an
+  **RGB color selector** (sliders + presets), recolor or disband existing
+  gangs. The gang color drives the tablet turf map, influence bars, and the
+  pause-map blips (nearest GTA blip color). `gangs_create` still works from
+  the server console / txAdmin. Set `Config.Creation.Enabled = true` to let
+  players found gangs themselves.
 - **Boss-claimed turfs**: members with the `turf` rank permission (boss by
   default) can claim a new turf from the tablet, centered where they stand —
   optional cost, per-gang limit, minimum gap to existing turfs, and the new

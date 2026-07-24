@@ -7,9 +7,27 @@ if not Config.Turf.Enabled then return end
 -- ── Blips ───────────────────────────────────────────────────────────────────
 local blips = {} -- zoneId -> blip handle
 
---- Stable color per gang: hash the gang id into the config palette so every
---- client picks the same color without any coordination.
-local function gangColor(gangId)
+-- SetBlipColour only accepts GTA's palette indices, so a gang's RGB maps to
+-- the nearest one. Approximate RGB per index.
+local BLIP_COLORS = {
+    { 1, 224, 50, 50 },   { 6, 194, 80, 80 },    { 17, 255, 133, 85 },  { 5, 240, 200, 80 },
+    { 46, 235, 190, 90 }, { 2, 114, 204, 114 },  { 25, 45, 110, 45 },   { 30, 0, 150, 150 },
+    { 3, 93, 182, 229 },  { 29, 32, 60, 120 },   { 27, 171, 60, 230 },  { 7, 132, 102, 226 },
+    { 8, 255, 105, 180 }, { 4, 255, 255, 255 },  { 40, 90, 90, 90 },    { 21, 130, 100, 70 },
+}
+
+local function nearestBlipColor(c)
+    local best, bestDist = 1, math.huge
+    for _, e in ipairs(BLIP_COLORS) do
+        local dr, dg, db = c.r - e[2], c.g - e[3], c.b - e[4]
+        local d = dr * dr + dg * dg + db * db
+        if d < bestDist then best, bestDist = e[1], d end
+    end
+    return best
+end
+
+--- Fallback for snapshots without a color (shouldn't happen, but cheap).
+local function hashColor(gangId)
     local colors = Config.Turf.Blips.Colors
     local sum = 0
     for i = 1, #gangId do sum = sum + gangId:byte(i) end
@@ -29,7 +47,7 @@ local function applySnapshot(snapshot)
                 blips[entry.id] = blip
             end
             if entry.owner then
-                SetBlipColour(blip, gangColor(entry.owner))
+                SetBlipColour(blip, entry.color and nearestBlipColor(entry.color) or hashColor(entry.owner))
                 SetBlipAlpha(blip, math.floor(cfg.MinAlpha + (cfg.MaxAlpha - cfg.MinAlpha) * entry.heat))
             else
                 SetBlipColour(blip, 40) -- unclaimed: neutral gray, barely there
