@@ -87,8 +87,12 @@ Config.Interact = {
     MaxVehicleDistance = 4.5, -- m, player-to-trunk
 
     -- When stashing a player you are holding (carry/escort), play the full
-    -- sequence: walk to the boot, trunk pops, heave them in. false = instant.
-    TrunkThrowAnim = true,
+    -- sequence: walk to the boot, trunk pops, then the throw.
+    --   'kidnap' — paired drag-into-van scene (random@kidnap_girl): both
+    --              players play matching halves and stay aligned.
+    --   'heave'  — simple bend-and-dump on the carrier only.
+    --   false    — instant, no choreography.
+    TrunkThrowAnim = 'kidnap',
 
     -- Victim can hold E to break out of a trunk.
     TrunkEscape = {

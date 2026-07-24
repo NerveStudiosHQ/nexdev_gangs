@@ -150,10 +150,36 @@ end
 
 local THROW_DICT, THROW_ANIM = 'pickup_object', 'pickup_low'
 
+-- Paired drag-into-van scene from the kidnap random event. guy1/girl are the
+-- halves we play (guy2 is the second kidnapper — swap it in if you prefer his
+-- half). Both halves share one scene origin, so carrier and victim play at
+-- the same world transform and stay aligned.
+local KIDNAP = {
+    dict    = 'random@kidnap_girl',
+    carrier = 'ig_1_guy1_drag_into_van',
+    victim  = 'ig_1_girl_drag_into_van',
+    backOff = 2.0,  -- scene origin: meters behind the rear bumper
+    cutoff  = 0.85, -- victim settles into the trunk at this fraction of the anim
+    maxMs   = 8000, -- hard cap on how long either half may hold the players
+}
+
+--- Shared world transform for the kidnap scene, derived from the vehicle so
+--- both clients compute the same thing. Heading matches the vehicle: standing
+--- behind the boot facing it.
+function Interact.KidnapScene(veh)
+    local dims = GetModelDimensions(GetEntityModel(veh))
+    local origin = GetOffsetFromEntityInWorldCoords(veh, 0.0, dims.y - KIDNAP.backOff, 0.0)
+    return origin, GetEntityHeading(veh)
+end
+
+local function kidnapUsable(anim)
+    return loadAnim(KIDNAP.dict) and GetAnimDuration(KIDNAP.dict, anim) > 0
+end
+
 --- Puts `targetPed` (or the player currently carried) into `veh`'s trunk.
 --- When the victim is on your shoulder (or under escort) and TrunkThrowAnim is
---- on, the stash is choreographed: auto-walk to the boot, pop the trunk, then
---- a heave animation with the hand-off timed to the bottom of the bend.
+--- set, the stash is choreographed: auto-walk to the boot, pop the trunk, then
+--- either the paired kidnap drag or a simple heave (see config).
 function Interact.PutInTrunk(targetPed, veh)
     local serverId = targetPed and Interact.ServerId(targetPed) or Interact.carrying
     if not serverId then return end
@@ -163,11 +189,16 @@ function Interact.PutInTrunk(targetPed, veh)
         return
     end
 
-    local threw = false
-    if Interact.carrying == serverId and Config.Interact.TrunkThrowAnim and not Interact.throwing then
-        threw = true
-        -- Player input is ours for the duration — no steering out of the walk.
-        local choreo = true
+    local style = Config.Interact.TrunkThrowAnim
+    if style == true then style = 'kidnap' end
+
+    local choreographed = Interact.carrying == serverId and style and not Interact.throwing
+    local kidnap, heaved = false, false
+    local choreo = false
+
+    if choreographed then
+        -- Player input is ours for the duration — no steering out of it.
+        choreo = true
         CreateThread(function()
             while choreo do
                 disableControls()
@@ -197,27 +228,50 @@ function Interact.PutInTrunk(targetPed, veh)
         Wait(550)
         SetVehicleDoorOpen(veh, TRUNK_DOOR, false, false)
         Wait(150)
-        Interact.throwing = true -- pause the carry pose loop for the heave
-        if loadAnim(THROW_DICT) then
-            TaskPlayAnim(ped, THROW_DICT, THROW_ANIM, 4.0, -4.0, 1400, 0, 0.0, false, false, false)
+
+        kidnap = style == 'kidnap' and kidnapUsable(KIDNAP.carrier)
+        if not kidnap then
+            -- Heave: bend now, hand the victim off at the bottom of the bend.
+            heaved = true
+            Interact.throwing = true -- pause the carry pose loop
+            if loadAnim(THROW_DICT) then
+                TaskPlayAnim(ped, THROW_DICT, THROW_ANIM, 4.0, -4.0, 1400, 0, 0.0, false, false, false)
+            end
+            Wait(600)
         end
-        Wait(600) -- bottom of the bend = hand-off moment
-        choreo = false
     end
 
     local res = Callback.Await('interact:trunkPut', {
         target = serverId,
         netId = NetworkGetNetworkIdFromEntity(veh),
+        style = kidnap and 'kidnap' or nil,
     })
     if res and res.ok then
         if Interact.carrying == serverId then endCarrierLocal() end
-        if threw then
+        if kidnap then
+            -- Play our half of the drag; the victim's client plays theirs at
+            -- the same origin.
+            Interact.throwing = true
+            local ped = PlayerPedId()
+            local origin, heading = Interact.KidnapScene(veh)
+            TaskPlayAnimAdvanced(ped, KIDNAP.dict, KIDNAP.carrier,
+                origin.x, origin.y, origin.z, 0.0, 0.0, heading,
+                4.0, -4.0, -1, 0, 0.0, 2, 0)
+            local ms = math.min(KIDNAP.maxMs, math.floor(GetAnimDuration(KIDNAP.dict, KIDNAP.carrier) * 1000))
+            local deadline = GetGameTimer() + ms
+            while GetGameTimer() < deadline do
+                disableControls()
+                Wait(0)
+            end
+        elseif heaved then
             Wait(800) -- let the heave play out before unlocking the pose flag
         end
     else
-        if threw then
+        if heaved then
             StopAnimTask(PlayerPedId(), THROW_DICT, THROW_ANIM, 4.0)
-            if DoesEntityExist(veh) then SetVehicleDoorShut(veh, TRUNK_DOOR, false) end
+        end
+        if choreographed and DoesEntityExist(veh) then
+            SetVehicleDoorShut(veh, TRUNK_DOOR, false)
         end
         local msg = 'You cannot do that right now'
         if res then
@@ -227,6 +281,7 @@ function Interact.PutInTrunk(targetPed, veh)
         end
         Bridge.Notify(msg, 'error')
     end
+    choreo = false
     Interact.throwing = false
 end
 
@@ -308,7 +363,7 @@ local function trunkExitVisuals(veh)
     end
 end
 
-RegisterNetEvent('nexdev_gangs:client:trunk', function(netId)
+RegisterNetEvent('nexdev_gangs:client:trunk', function(netId, style)
     if not netId then
         Interact.trunkNetId = nil -- the trunk loop exits and detaches
         return
@@ -327,18 +382,53 @@ RegisterNetEvent('nexdev_gangs:client:trunk', function(netId)
         end
 
         local ped = PlayerPedId()
+
+        -- Paired kidnap drag: play our half at the shared scene origin while
+        -- the carrier plays theirs, then settle into the trunk.
+        local dragged = false
+        if style == 'kidnap' and loadAnim(KIDNAP.dict)
+            and GetAnimDuration(KIDNAP.dict, KIDNAP.victim) > 0 then
+            dragged = true
+            Wait(120) -- let the held-loop cleanup finish detaching/clearing us
+            SetVehicleDoorOpen(veh, TRUNK_DOOR, false, false)
+            local origin, heading = Interact.KidnapScene(veh)
+            ped = PlayerPedId()
+            DetachEntity(ped, true, false)
+            TaskPlayAnimAdvanced(ped, KIDNAP.dict, KIDNAP.victim,
+                origin.x, origin.y, origin.z, 0.0, 0.0, heading,
+                4.0, -4.0, -1, 0, 0.0, 2, 0)
+            local ms = math.min(KIDNAP.maxMs,
+                math.floor(GetAnimDuration(KIDNAP.dict, KIDNAP.victim) * KIDNAP.cutoff * 1000))
+            local dragEnd = GetGameTimer() + ms
+            while GetGameTimer() < dragEnd and Interact.trunkNetId == netId do
+                disableControls()
+                Wait(0)
+            end
+            if Interact.trunkNetId ~= netId then -- freed mid-drag
+                ClearPedTasks(PlayerPedId())
+                if DoesEntityExist(veh) then SetVehicleDoorShut(veh, TRUNK_DOOR, false) end
+                return
+            end
+        end
+
+        ped = PlayerPedId()
         SetVehicleDoorOpen(veh, TRUNK_DOOR, false, false)
-        Wait(150)
+        Wait(dragged and 0 or 150)
         local min = GetModelDimensions(GetEntityModel(veh))
-        -- Dumped in: land a touch high over the lip, then settle into place.
-        AttachEntityToEntity(ped, veh, 0, 0.0, min.y + 0.85, min.z + 1.15, 20.0, 0.0, 0.0,
+        if not dragged then
+            -- Dumped in: land a touch high over the lip, then settle.
+            AttachEntityToEntity(ped, veh, 0, 0.0, min.y + 0.85, min.z + 1.15, 20.0, 0.0, 0.0,
+                true, true, false, true, 1, true)
+            if loadAnim(TRUNK_DICT) then
+                TaskPlayAnim(ped, TRUNK_DICT, TRUNK_ANIM, 8.0, -8.0, -1, 1, 0, false, false, false)
+            end
+            Wait(280)
+        end
+        AttachEntityToEntity(ped, veh, 0, 0.0, min.y + 0.85, min.z + 0.85, 5.0, 0.0, 0.0,
             true, true, false, true, 1, true)
         if loadAnim(TRUNK_DICT) then
             TaskPlayAnim(ped, TRUNK_DICT, TRUNK_ANIM, 8.0, -8.0, -1, 1, 0, false, false, false)
         end
-        Wait(280)
-        AttachEntityToEntity(ped, veh, 0, 0.0, min.y + 0.85, min.z + 0.85, 5.0, 0.0, 0.0,
-            true, true, false, true, 1, true)
         Wait(500)
         SetVehicleDoorShut(veh, TRUNK_DOOR, false)
 

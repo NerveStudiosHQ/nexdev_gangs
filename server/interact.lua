@@ -117,10 +117,14 @@ Callback.Register('interact:trunkPut', function(src, payload)
     end
     if inTrunk[target] then return { ok = false, error = 'busy' } end
 
+    -- The paired kidnap drag only makes sense when the requester was actually
+    -- holding the victim.
+    local style = (payload.style == 'kidnap' and carryingTarget) and 'kidnap' or nil
+
     trunks[netId] = target
     inTrunk[target] = netId
     Entity(veh).state:set('trunkOccupant', target, true)
-    TriggerClientEvent('nexdev_gangs:client:trunk', target, netId)
+    TriggerClientEvent('nexdev_gangs:client:trunk', target, netId, style)
     Util.Debug(('trunk: %d -> veh %d'):format(target, netId))
     return { ok = true }
 end)
