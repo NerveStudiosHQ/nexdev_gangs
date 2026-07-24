@@ -161,8 +161,11 @@ local KIDNAP = {
     dict          = 'random@kidnap_girl',
     carrier       = 'ig_1_guy1_drag_into_van',
     victim        = 'ig_1_girl_drag_into_van',
-    offset        = vec3(0.0, 0.0, 0.0), -- scene origin offset from the vehicle
-    headingOffset = 0.0,                 -- extra scene rotation, degrees
+    -- Manual nudge on top of the auto-anchoring, vehicle-local axes. The
+    -- small z lift compensates the anim's authored lean sitting the victim
+    -- slightly into the pavement.
+    offset        = vec3(0.0, 0.0, 0.08),
+    headingOffset = 0.0, -- extra scene rotation, degrees
     cutoff        = 0.75,  -- scene phase where the victim settles into the trunk
     maxMs         = 12000, -- hard cap on how long the drag may hold the players
 }
@@ -212,15 +215,19 @@ function Interact.KidnapScene(veh)
     return origin, rot
 end
 
---- Starts our ped's half of the scene; returns the local scene handle.
+--- Starts our ped's half of the scene as a NETWORKED synced scene — local
+--- scenes don't replicate, so remote clients would see the ped "falling"
+--- through raw position updates with no anim. Networked scenes sync the
+--- animation to every client. Returns the net scene handle.
 local function kidnapPlay(ped, veh, anim)
     local pos, rot = Interact.KidnapScene(veh)
-    local scene = CreateSynchronizedScene(pos.x, pos.y, pos.z, rot.x, rot.y, rot.z, 2)
-    SetSynchronizedSceneHoldLastFrame(scene, true)
-    SetSynchronizedSceneLooped(scene, false)
-    TaskSynchronizedScene(ped, scene, KIDNAP.dict, anim, 1000.0, -1000.0, 4, 16, 1000.0, 0)
+    local scene = NetworkCreateSynchronisedScene(pos.x, pos.y, pos.z, rot.x, rot.y, rot.z,
+        2, false, false, 1.0, 0.0, 1.0)
+    NetworkAddPedToSynchronisedScene(ped, scene, KIDNAP.dict, anim,
+        1000.0, -1000.0, 1, 16, 1000.0, 0)
+    NetworkStartSynchronisedScene(scene)
     if Config.Debug then
-        print(('[nexdev_gangs] kidnap scene %d: %s @ %.1f,%.1f,%.1f rotZ %.0f (dur %.1fs)')
+        print(('[nexdev_gangs] kidnap netscene %d: %s @ %.1f,%.1f,%.1f rotZ %.0f (dur %.1fs)')
             :format(scene, anim, pos.x, pos.y, pos.z, rot.z, GetAnimDuration(KIDNAP.dict, anim)))
     end
     return scene
@@ -322,16 +329,19 @@ function Interact.PutInTrunk(targetPed, veh)
     if res and res.ok then
         if Interact.carrying == serverId then endCarrierLocal() end
         if kidnap then
-            -- Play our half of the drag in a local synced scene; the victim's
-            -- client runs theirs with the identical transform.
+            -- Play our half of the drag; the victim's client runs theirs in
+            -- its own networked scene with the identical transform.
             Interact.throwing = true
             local ped = PlayerPedId()
             local scene = kidnapPlay(ped, veh, KIDNAP.carrier)
-            local deadline = GetGameTimer() + KIDNAP.maxMs
-            while GetGameTimer() < deadline and GetSynchronizedScenePhase(scene) < 0.99 do
+            local ms = math.min(KIDNAP.maxMs,
+                math.floor(GetAnimDuration(KIDNAP.dict, KIDNAP.carrier) * 1000) - 200)
+            local deadline = GetGameTimer() + ms
+            while GetGameTimer() < deadline do
                 disableControls()
                 Wait(0)
             end
+            NetworkStopSynchronisedScene(scene)
             ClearPedTasks(PlayerPedId())
         elseif heaved then
             Wait(800) -- let the heave play out before unlocking the pose flag
@@ -463,13 +473,14 @@ RegisterNetEvent('nexdev_gangs:client:trunk', function(netId, style)
             ped = PlayerPedId()
             DetachEntity(ped, true, false)
             local scene = kidnapPlay(ped, veh, KIDNAP.victim)
-            local deadline = GetGameTimer() + KIDNAP.maxMs
-            while GetGameTimer() < deadline
-                and GetSynchronizedScenePhase(scene) < KIDNAP.cutoff
-                and Interact.trunkNetId == netId do
+            local ms = math.min(KIDNAP.maxMs,
+                math.floor(GetAnimDuration(KIDNAP.dict, KIDNAP.victim) * KIDNAP.cutoff * 1000))
+            local deadline = GetGameTimer() + ms
+            while GetGameTimer() < deadline and Interact.trunkNetId == netId do
                 disableControls()
                 Wait(0)
             end
+            NetworkStopSynchronisedScene(scene)
             ClearPedTasks(PlayerPedId())
             if Interact.trunkNetId ~= netId then -- freed mid-drag
                 if DoesEntityExist(veh) then SetVehicleDoorShut(veh, TRUNK_DOOR, false) end
