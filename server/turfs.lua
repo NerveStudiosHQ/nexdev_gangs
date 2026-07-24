@@ -4,6 +4,7 @@ if not Config.Turf.Enabled then
     function Turfs.PanelPayload() return nil end
     function Turfs.OnGangRemoved() end
     function Turfs.Broadcast() end
+    function Turfs.OwnedCount() return 0 end
     return
 end
 
@@ -129,6 +130,14 @@ end
 
 function Turfs.Broadcast()
     broadcastMap()
+end
+
+function Turfs.OwnedCount(gangId)
+    local n = 0
+    for _, z in ipairs(zones) do
+        if ownerOf(z.id) == gangId then n = n + 1 end
+    end
+    return n
 end
 
 Callback.Register('turf:getMap', function(_, _)
@@ -485,6 +494,9 @@ RegisterNetEvent('nexdev_gangs:server:warDeath', function(killerId)
     if Util.PlayerGap(src, killerId) > 400.0 then return end
 
     war.kills[killerGang] = (war.kills[killerGang] or 0) + 1
+    Gangs.Stat(killerGang, 'kills')
+    Gangs.Stat(victimGang, 'deaths')
+    Gangs.AddRep(killerGang, Config.Rep.WarKill)
 
     local ped = GetPlayerPed(src)
     local coords = (ped and ped ~= 0) and GetEntityCoords(ped) or nil
@@ -589,10 +601,54 @@ local function tick()
     broadcastMap()
 end
 
+local prevOwner = {}
+for _, z in ipairs(zones) do prevOwner[z.id] = ownerOf(z.id) end
+
+local function captureCheck()
+    for _, z in ipairs(zones) do
+        local o = ownerOf(z.id)
+        local prev = prevOwner[z.id]
+        if o ~= prev then
+            if o then
+                Gangs.AddRep(o, Config.Rep.TurfCapture)
+                Gangs.Stat(o, 'captures')
+                Gangs.Log(o, 'turf', ('Captured %s'):format(z.label))
+                Gangs.NotifyGang(o, ('Your gang now controls %s'):format(z.label), 'success')
+            end
+            if prev and Gangs.Get(prev) then
+                Gangs.Log(prev, 'turf', ('Lost control of %s'):format(z.label))
+                Gangs.NotifyGang(prev, ('Your gang lost control of %s'):format(z.label), 'error')
+            end
+            prevOwner[z.id] = o
+        end
+    end
+end
+
+local incomeAcc = {}
+
+local function incomeTick()
+    local perTick = Config.Bank.TurfIncomePerHour * (Config.Turf.TickSeconds / 3600)
+    for _, z in ipairs(zones) do
+        local o = ownerOf(z.id)
+        if o then incomeAcc[o] = (incomeAcc[o] or 0) + perTick end
+    end
+    for gangId, acc in pairs(incomeAcc) do
+        if not Gangs.Get(gangId) then
+            incomeAcc[gangId] = nil
+        elseif acc >= Config.Bank.IncomeChunk then
+            local chunk = math.floor(acc / Config.Bank.IncomeChunk) * Config.Bank.IncomeChunk
+            incomeAcc[gangId] = acc - chunk
+            Gangs.BankAdd(gangId, chunk, 'territory', nil)
+        end
+    end
+end
+
 CreateThread(function()
     while true do
         Wait(Config.Turf.TickSeconds * 1000)
         tick()
+        captureCheck()
+        incomeTick()
     end
 end)
 

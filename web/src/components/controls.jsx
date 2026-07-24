@@ -87,6 +87,38 @@ export function Icon({ name, className = 'w-4 h-4', strokeWidth = 2 }) {
         <path d="M5 4c4-2 6 2 10 0v9c-4 2-6-2-10 0" />
       </>
     ),
+    bank: (
+      <>
+        <path d="M3 21h18" />
+        <path d="M6 17v-7M10 17v-7M14 17v-7M18 17v-7" />
+        <path d="M4 7 12 3l8 4H4z" />
+      </>
+    ),
+    briefcase: (
+      <>
+        <rect x="3" y="7" width="18" height="13" rx="2" />
+        <path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2" />
+      </>
+    ),
+    crosshair: (
+      <>
+        <circle cx="12" cy="12" r="8" />
+        <path d="M12 2v4M12 18v4M2 12h4M18 12h4" />
+      </>
+    ),
+    list: (
+      <>
+        <path d="M8 6h13M8 12h13M8 18h13" />
+        <path d="M3 6h.01M3 12h.01M3 18h.01" />
+      </>
+    ),
+    sliders: (
+      <>
+        <path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3" />
+        <path d="M2 14h4M10 8h4M18 16h4" />
+      </>
+    ),
+    star: <path d="m12 3 2.7 5.8 6.3.8-4.6 4.3 1.2 6.1L12 17l-5.6 3 1.2-6.1L3 9.6l6.3-.8z" />,
   }
   return (
     <svg

@@ -7,10 +7,34 @@ third eye: invite them, carry or escort them, and stash them in vehicle trunks.
 ## Features
 
 - **Gang tablet** (`/gang`, default key `F7`): the panel plays as a tablet in
-  the player's hands (prop + animation, configurable) with create/overview,
-  member management, invites, leave/disband — plus the turf map and wars below.
-- **Configurable rank ladder** with per-rank permissions (invite, kick,
-  promote, disband, war). The founder holds the unique boss rank.
+  the player's hands (prop + animation, configurable) with a full dashboard,
+  member management, bank, turf map, wars, missions, contracts, logs and a
+  rank editor.
+- **Dashboard**: gang identity (tag logo in gang color), reputation level with
+  progress bar, online members, turfs owned, bank balance, daily income, and a
+  recent-activity feed.
+- **Gang bank**: deposit/withdraw gated by rank permissions, transaction
+  history, and automatic territory income per owned turf
+  (`Config.Bank.TurfIncomePerHour`).
+- **Per-gang editable ranks**: each gang copies `Config.Ranks` at creation;
+  the boss renames ranks, adds/removes them (2–10), and toggles 13 permissions
+  per rank from the tablet (invite, kick, promote, disband, war, turf,
+  deposit, withdraw, logs, missions, contracts, manage, ranks).
+- **Member management**: callsigns, member notes, a strike/warning system,
+  join date, last online, and server-tracked playtime — all manageable
+  offline, with promote/demote/kick as before.
+- **Reputation**: earned from war kills, turf captures, missions and
+  contracts. Levels (`Config.Rep.Levels`) grant extra member slots and show on
+  the dashboard.
+- **Missions**: rotating NPC job offers (package runs, car boosts, store
+  shakedowns) started from the tablet — waypointed multi-stage runtime with
+  hold-to-interact, server-validated positions, payouts to the gang bank.
+- **Contracts**: rank-gated player-placed hits with bank-escrowed rewards,
+  server-wide contract board, kill claims validated like war kills, expiry
+  refunds.
+- **Activity log**: bank movements, promotions, strikes, turf captures, wars,
+  missions and contracts — filterable Logs tab for ranked members, recent feed
+  on the dashboard.
 - **Admin-only gang creation** (default): players cannot found gangs from the
   panel. Staff with the ace permission `nexdev_gangs.admin`
   (`add_ace group.admin nexdev_gangs.admin allow`) use the in-game **Gang

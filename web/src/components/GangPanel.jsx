@@ -13,6 +13,32 @@ function fmtTime(totalSeconds) {
   return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`
 }
 
+const nowSec = () => Math.floor(Date.now() / 1000)
+
+function fmtMoney(n, cur) {
+  return `${cur || '$'}${Math.floor(n || 0).toLocaleString('en-US')}`
+}
+
+function timeAgo(ts) {
+  const d = Math.max(0, nowSec() - (ts || 0))
+  if (d < 60) return 'now'
+  if (d < 3600) return `${Math.floor(d / 60)}m`
+  if (d < 86400) return `${Math.floor(d / 3600)}h`
+  return `${Math.floor(d / 86400)}d`
+}
+
+function fmtLong(sec) {
+  const s = Math.max(0, Math.floor(sec))
+  if (s >= 3600) return `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m`
+  return fmtTime(s)
+}
+
+function fmtPlaytime(sec) {
+  const h = Math.floor((sec || 0) / 3600)
+  const m = Math.floor(((sec || 0) % 3600) / 60)
+  return h > 0 ? `${h}h ${m}m` : `${m}m`
+}
+
 function initials(name) {
   return name
     .split(' ')
@@ -92,80 +118,272 @@ function IconAction({ icon, title, danger, armed, disabled, onClick }) {
   )
 }
 
-function OverviewTab({ gang, t }) {
-  const founded = new Date(gang.created * 1000).toLocaleDateString()
+function DashboardTab({ gang, t, currency }) {
+  const repPct = gang.nextLevelRep ? Math.min(100, (gang.rep / gang.nextLevelRep) * 100) : 100
+  const col = gang.color ? `rgb(${gang.color.r},${gang.color.g},${gang.color.b})` : '#ffffff'
   return (
-    <>
-      <div className="grid grid-cols-2 gap-3">
-        <Stat icon="users" label={t('overview.members')} value={`${gang.memberCount} / ${gang.maxMembers}`} />
-        <Stat icon="user" label={t('overview.online')} value={gang.onlineCount} />
-        <Stat icon="shield" label={t('overview.your_rank')} value={gang.ranks[gang.myRank - 1] || gang.myRank} />
-        <Stat icon="clock" label={t('overview.founded')} value={founded} />
+    <div className="flex flex-col gap-3">
+      <Card className="p-4 flex items-center gap-4">
+        <div
+          className="flex h-14 w-14 items-center justify-center rounded-[10px] text-[15px] font-bold text-black flex-shrink-0"
+          style={{ background: col }}
+        >
+          {gang.tag}
+        </div>
+        <div className="flex flex-col min-w-0 flex-1 leading-tight gap-1.5">
+          <span className="text-[16px] font-bold text-white truncate">{gang.name}</span>
+          <span className="text-[12px] text-[#909296]">
+            {gang.levelName} · {gang.rep} rep
+            {gang.nextLevelRep ? ` · ${t('dashboard.next_level')} ${gang.nextLevelRep}` : ''}
+          </span>
+          <div className="h-1.5 rounded-full bg-[#141517] overflow-hidden">
+            <div className="h-full rounded-full bg-white" style={{ width: `${repPct}%` }} />
+          </div>
+        </div>
+      </Card>
+
+      <div className="grid grid-cols-3 gap-3">
+        <Stat icon="user" label={t('dashboard.online')} value={gang.onlineCount} />
+        <Stat icon="users" label={t('dashboard.members')} value={`${gang.memberCount}/${gang.maxMembers}`} />
+        <Stat icon="map" label={t('dashboard.turfs')} value={gang.turfsOwned} />
+        <Stat icon="bank" label={t('dashboard.bank')} value={fmtMoney(gang.bank, currency)} />
+        <Stat icon="arrowUp" label={t('dashboard.income')} value={fmtMoney(gang.dailyIncome, currency)} />
+        <Stat icon="star" label={t('dashboard.rep')} value={gang.rep} />
       </div>
-      {gang.myPerms.invite && (
-        <p className="px-1 text-[12px] leading-relaxed text-[#909296]">{t('overview.invite_hint')}</p>
+
+      <div className="flex flex-col gap-1.5">
+        <span className="px-1 text-[11px] font-medium text-[#909296] uppercase tracking-wide">
+          {t('dashboard.activity')}
+        </span>
+        {arr(gang.log).length === 0 && (
+          <p className="px-1 text-[12px] text-[#909296]">{t('dashboard.no_activity')}</p>
+        )}
+        {arr(gang.log).slice(0, 8).map((l, i) => (
+          <Card key={i} className="px-3 py-2 flex items-center gap-2.5">
+            <span className="text-[10px] font-semibold uppercase tracking-wide text-[#5c5f66] w-16 flex-shrink-0">
+              {l.kind}
+            </span>
+            <span className="text-[12px] text-[#c1c2c5] flex-1 truncate">{l.text}</span>
+            <span className="text-[11px] text-[#5c5f66] tabular-nums flex-shrink-0">{timeAgo(l.t)}</span>
+          </Card>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function MemberDetail({ gang, m, t, busy, act, armed, arm }) {
+  const [callsign, setCallsign] = useState(m.callsign || '')
+  const [note, setNote] = useState('')
+  const [strike, setStrike] = useState('')
+  const canManage = gang.myPerms.manage && (m.self || m.rank < gang.myRank)
+  const canManageOthers = gang.myPerms.manage && !m.self && m.rank < gang.myRank
+  const clearKey = `strikes:${m.key}`
+  return (
+    <div className="flex flex-col gap-3 border-t border-[#373a40] pt-2.5">
+      <div className="grid grid-cols-3 gap-3">
+        <div className="flex flex-col leading-tight">
+          <span className="text-[11px] text-[#909296]">{t('members.joined')}</span>
+          <span className="text-[13px] font-medium text-white">
+            {new Date((m.joined || 0) * 1000).toLocaleDateString()}
+          </span>
+        </div>
+        <div className="flex flex-col leading-tight">
+          <span className="text-[11px] text-[#909296]">{t('members.last_online')}</span>
+          <span className="text-[13px] font-medium text-white">
+            {m.online ? t('members.online') : timeAgo(m.lastSeen)}
+          </span>
+        </div>
+        <div className="flex flex-col leading-tight">
+          <span className="text-[11px] text-[#909296]">{t('members.playtime')}</span>
+          <span className="text-[13px] font-medium text-white">{fmtPlaytime(m.playtime)}</span>
+        </div>
+      </div>
+
+      {canManage && (
+        <div className="flex items-center gap-2">
+          <span className="text-[12px] text-[#909296] w-16 flex-shrink-0">{t('members.callsign')}</span>
+          <TextInput
+            value={callsign}
+            onChange={setCallsign}
+            maxLength={14}
+            placeholder={t('members.callsign_placeholder')}
+            className="flex-1"
+          />
+          <OutlineButton
+            small
+            disabled={busy !== null || callsign === (m.callsign || '')}
+            onClick={() => act('setCallsign', { member: m.key, callsign })}
+          >
+            {t('members.save')}
+          </OutlineButton>
+        </div>
       )}
-    </>
+
+      <div className="flex flex-col gap-1.5">
+        <span className="text-[11px] font-medium text-[#909296] uppercase tracking-wide">{t('members.notes')}</span>
+        {arr(m.notes).length === 0 && <p className="text-[12px] text-[#5c5f66]">{t('members.no_notes')}</p>}
+        {arr(m.notes).map((n, i) => (
+          <div key={i} className="flex items-center gap-2 rounded-[6px] bg-[#141517] px-2.5 py-1.5">
+            <span className="text-[12px] text-[#c1c2c5] flex-1">{n.text}</span>
+            <span className="text-[11px] text-[#5c5f66]">{n.by} · {timeAgo(n.t)}</span>
+            {canManageOthers && (
+              <span
+                className="text-[#5c5f66] hover:text-white cursor-pointer"
+                onClick={() => act('delNote', { member: m.key, index: i + 1 })}
+              >
+                <Icon name="close" className="w-3 h-3" />
+              </span>
+            )}
+          </div>
+        ))}
+        {canManageOthers && (
+          <div className="flex items-center gap-2">
+            <TextInput value={note} onChange={setNote} maxLength={100} placeholder={t('members.add_note')} className="flex-1" />
+            <OutlineButton
+              small
+              disabled={busy !== null || note.trim().length === 0}
+              onClick={() => {
+                act('addNote', { member: m.key, text: note.trim() })
+                setNote('')
+              }}
+            >
+              {t('members.save')}
+            </OutlineButton>
+          </div>
+        )}
+      </div>
+
+      <div className="flex flex-col gap-1.5">
+        <div className="flex items-center justify-between">
+          <span className="text-[11px] font-medium text-[#909296] uppercase tracking-wide">
+            {t('members.strikes')} ({arr(m.strikes).length})
+          </span>
+          {canManageOthers && arr(m.strikes).length > 0 && (
+            <OutlineButton
+              small
+              muted
+              disabled={busy !== null}
+              onClick={() => (armed === clearKey ? act('clearStrikes', { member: m.key }) : arm(clearKey))}
+            >
+              {armed === clearKey ? t('members.clear_confirm') : t('members.clear_strikes')}
+            </OutlineButton>
+          )}
+        </div>
+        {arr(m.strikes).map((s, i) => (
+          <div key={i} className="flex items-center gap-2 rounded-[6px] bg-[#141517] px-2.5 py-1.5 border border-[#373a40]">
+            <span className="text-[12px] text-white flex-1">{s.text}</span>
+            <span className="text-[11px] text-[#5c5f66]">{s.by} · {timeAgo(s.t)}</span>
+          </div>
+        ))}
+        {canManageOthers && (
+          <div className="flex items-center gap-2">
+            <TextInput value={strike} onChange={setStrike} maxLength={100} placeholder={t('members.add_strike')} className="flex-1" />
+            <PrimaryButton
+              small
+              disabled={busy !== null || strike.trim().length === 0}
+              onClick={() => {
+                act('addStrike', { member: m.key, reason: strike.trim() })
+                setStrike('')
+              }}
+            >
+              {t('members.give_strike')}
+            </PrimaryButton>
+          </div>
+        )}
+      </div>
+    </div>
   )
 }
 
 function MembersTab({ gang, t, busy, act, armed, arm }) {
+  const [openKey, setOpenKey] = useState(null)
   const myRank = gang.myRank
   return (
     <div className="flex flex-col gap-2">
-      {gang.members.map((m) => {
-        const canManage = !m.self && m.rank < myRank
-        const canPromote = gang.myPerms.promote && canManage && m.rank + 1 < myRank
-        const canDemote = gang.myPerms.promote && canManage && m.rank > 1
-        const canKick = gang.myPerms.kick && canManage
+      {arr(gang.members).map((m) => {
+        const canAct = !m.self && m.rank < myRank
+        const canPromote = gang.myPerms.promote && canAct && m.rank + 1 < myRank
+        const canDemote = gang.myPerms.promote && canAct && m.rank > 1
+        const canKick = gang.myPerms.kick && canAct
         const kickKey = `kick:${m.key}`
+        const open = openKey === m.key
         return (
-          <Card key={m.key} className="p-3 flex items-center gap-3">
-            <div className="relative flex h-9 w-9 items-center justify-center rounded-[8px] bg-[#141517] border border-[#2c2e33] text-[12px] font-semibold text-[#c1c2c5] flex-shrink-0">
-              {m.boss ? <Icon name="crown" className="w-[18px] h-[18px]" strokeWidth={1.75} /> : initials(m.name)}
-              <span
-                className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[#25262b] ${
-                  m.online ? 'bg-white' : 'bg-[#5c5f66]'
-                }`}
+          <Card key={m.key} className="p-3 flex flex-col gap-2.5">
+            <div
+              className="flex items-center gap-3 cursor-pointer"
+              onClick={() => setOpenKey(open ? null : m.key)}
+            >
+              <div className="relative flex h-9 w-9 items-center justify-center rounded-[8px] bg-[#141517] border border-[#2c2e33] text-[12px] font-semibold text-[#c1c2c5] flex-shrink-0">
+                {m.boss ? <Icon name="crown" className="w-[18px] h-[18px]" strokeWidth={1.75} /> : initials(m.name)}
+                <span
+                  className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[#25262b] ${
+                    m.online ? 'bg-white' : 'bg-[#5c5f66]'
+                  }`}
+                />
+              </div>
+              <div className="flex flex-col min-w-0 flex-1 leading-tight">
+                <span className="text-[14px] font-semibold text-white truncate">
+                  {m.name}
+                  {m.callsign && <span className="ml-2 text-[12px] font-medium text-[#909296]">“{m.callsign}”</span>}
+                  {m.self && <span className="ml-2 text-[11px] font-medium text-[#909296]">({t('members.you')})</span>}
+                </span>
+                <span className="text-[12px] text-[#909296]">
+                  {m.rankName} · {m.online ? t('members.online') : t('members.offline')}
+                  {arr(m.strikes).length > 0 && ` · ${arr(m.strikes).length}⚠`}
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                {canPromote && (
+                  <IconAction
+                    icon="arrowUp"
+                    title={t('members.promote')}
+                    disabled={busy !== null}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      act('setRank', { member: m.key, rank: m.rank + 1 })
+                    }}
+                  />
+                )}
+                {canDemote && (
+                  <IconAction
+                    icon="arrowDown"
+                    title={t('members.demote')}
+                    disabled={busy !== null}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      act('setRank', { member: m.key, rank: m.rank - 1 })
+                    }}
+                  />
+                )}
+                {canKick && (
+                  <IconAction
+                    icon="trash"
+                    title={armed === kickKey ? t('members.kick_confirm') : t('members.kick')}
+                    danger
+                    armed={armed === kickKey}
+                    disabled={busy !== null}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      if (armed === kickKey) act('kick', { member: m.key })
+                      else arm(kickKey)
+                    }}
+                  />
+                )}
+              </div>
+            </div>
+            {open && (
+              <MemberDetail
+                key={`${m.key}:${arr(m.notes).length}:${arr(m.strikes).length}:${m.callsign || ''}`}
+                gang={gang}
+                m={m}
+                t={t}
+                busy={busy}
+                act={act}
+                armed={armed}
+                arm={arm}
               />
-            </div>
-            <div className="flex flex-col min-w-0 flex-1 leading-tight">
-              <span className="text-[14px] font-semibold text-white truncate">
-                {m.name}
-                {m.self && <span className="ml-2 text-[11px] font-medium text-[#909296]">({t('members.you')})</span>}
-              </span>
-              <span className="text-[12px] text-[#909296]">
-                {m.rankName} · {m.online ? t('members.online') : t('members.offline')}
-              </span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              {canPromote && (
-                <IconAction
-                  icon="arrowUp"
-                  title={t('members.promote')}
-                  disabled={busy !== null}
-                  onClick={() => act('setRank', { member: m.key, rank: m.rank + 1 })}
-                />
-              )}
-              {canDemote && (
-                <IconAction
-                  icon="arrowDown"
-                  title={t('members.demote')}
-                  disabled={busy !== null}
-                  onClick={() => act('setRank', { member: m.key, rank: m.rank - 1 })}
-                />
-              )}
-              {canKick && (
-                <IconAction
-                  icon="trash"
-                  title={armed === kickKey ? t('members.kick_confirm') : t('members.kick')}
-                  danger
-                  armed={armed === kickKey}
-                  disabled={busy !== null}
-                  onClick={() => (armed === kickKey ? act('kick', { member: m.key }) : arm(kickKey))}
-                />
-              )}
-            </div>
+            )}
           </Card>
         )
       })}
@@ -790,6 +1008,402 @@ function WarsTab({ turf, t, busy, act, armed, arm }) {
   )
 }
 
+function BankTab({ gang, t, busy, act, currency }) {
+  const [amount, setAmount] = useState('')
+  const val = Math.floor(Number(amount)) || 0
+  const kindLabel = (k) => {
+    const v = t(`bank.kind_${k}`)
+    return v.startsWith('bank.') ? k : v
+  }
+  return (
+    <div className="flex flex-col gap-3">
+      <Card className="p-4 flex items-center justify-between gap-4 flex-wrap">
+        <div className="flex flex-col leading-tight">
+          <span className="text-[12px] text-[#909296]">{t('bank.balance')}</span>
+          <span className="text-[22px] font-bold text-white tabular-nums">{fmtMoney(gang.bank, currency)}</span>
+        </div>
+        {(gang.myPerms.deposit || gang.myPerms.withdraw) && (
+          <div className="flex items-center gap-2">
+            <TextInput
+              value={amount}
+              onChange={(v) => setAmount(v.replace(/[^0-9]/g, ''))}
+              placeholder={t('bank.amount')}
+              className="w-32"
+            />
+            {gang.myPerms.deposit && (
+              <PrimaryButton
+                small
+                disabled={val < 1 || busy !== null}
+                onClick={() => {
+                  act('bankDeposit', { amount: val })
+                  setAmount('')
+                }}
+              >
+                {t('bank.deposit')}
+              </PrimaryButton>
+            )}
+            {gang.myPerms.withdraw && (
+              <OutlineButton
+                small
+                disabled={val < 1 || busy !== null}
+                onClick={() => {
+                  act('bankWithdraw', { amount: val })
+                  setAmount('')
+                }}
+              >
+                {t('bank.withdraw')}
+              </OutlineButton>
+            )}
+          </div>
+        )}
+      </Card>
+
+      <div className="flex flex-col gap-1.5">
+        <span className="px-1 text-[11px] font-medium text-[#909296] uppercase tracking-wide">{t('bank.history')}</span>
+        {arr(gang.tx).length === 0 && <p className="px-1 text-[12px] text-[#909296]">{t('bank.empty')}</p>}
+        {arr(gang.tx).map((x, i) => (
+          <Card key={i} className="px-3 py-2 flex items-center gap-3">
+            <span
+              className={`text-[13px] font-bold tabular-nums w-24 flex-shrink-0 ${
+                x.amount >= 0 ? 'text-white' : 'text-[#909296]'
+              }`}
+            >
+              {x.amount >= 0 ? '+' : '−'}{fmtMoney(Math.abs(x.amount), currency)}
+            </span>
+            <span className="text-[12px] text-[#c1c2c5] flex-1 truncate">
+              {kindLabel(x.kind)}
+              {x.by ? ` · ${x.by}` : ''}
+            </span>
+            <span className="text-[11px] text-[#5c5f66] tabular-nums flex-shrink-0">{fmtMoney(x.bal, currency)}</span>
+            <span className="text-[11px] text-[#5c5f66] tabular-nums w-10 text-right flex-shrink-0">{timeAgo(x.t)}</span>
+          </Card>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function MissionsTab({ ops, t, busy, act, armed, arm, currency }) {
+  const [receivedAt] = useState(() => Date.now())
+  const [now, setNow] = useState(Date.now())
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(id)
+  }, [])
+  const elapsed = (now - receivedAt) / 1000
+
+  if (!ops.missionsEnabled) {
+    return <p className="px-1 text-[12px] text-[#909296]">{t('missions.disabled')}</p>
+  }
+  const cooldown = Math.max(0, ops.cooldown - elapsed)
+  const stageLabel = (s) => {
+    const v = t(`missions.stage_${s}`)
+    return v.startsWith('missions.') ? s : v
+  }
+
+  return (
+    <div className="flex flex-col gap-3">
+      {!ops.canMissions && <p className="px-1 text-[12px] text-[#909296]">{t('missions.no_permission_hint')}</p>}
+
+      {ops.active ? (
+        <Card className="p-4 flex flex-col gap-2.5">
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex flex-col leading-tight min-w-0">
+              <span className="text-[14px] font-semibold text-white truncate">{ops.active.label}</span>
+              <span className="text-[12px] text-[#909296]">
+                {stageLabel(ops.active.stage)} · {t('missions.started_by')} {ops.active.starter}
+              </span>
+            </div>
+            <span className="text-[14px] font-semibold text-white tabular-nums flex-shrink-0">
+              {fmtTime(Math.max(0, ops.active.timeLeft - elapsed))}
+            </span>
+          </div>
+          <div className="flex items-center justify-between border-t border-[#373a40] pt-2.5">
+            <span className="text-[13px] text-[#909296]">
+              {t('missions.reward')}{' '}
+              <span className="text-white font-semibold tabular-nums">{fmtMoney(ops.active.reward, currency)}</span>
+            </span>
+            {ops.canMissions && (
+              <OutlineButton
+                small
+                disabled={busy !== null}
+                onClick={() => (armed === 'abandon' ? act('abandonMission') : arm('abandon'))}
+              >
+                {armed === 'abandon' ? t('missions.abandon_confirm') : t('missions.abandon')}
+              </OutlineButton>
+            )}
+          </div>
+        </Card>
+      ) : (
+        <>
+          {cooldown > 0 && (
+            <p className="px-1 text-[12px] text-[#909296] tabular-nums">
+              {t('missions.cooldown')} {fmtTime(cooldown)}
+            </p>
+          )}
+          <div className="flex items-center justify-between px-1">
+            <span className="text-[11px] font-medium text-[#909296] uppercase tracking-wide">{t('missions.offers')}</span>
+            <span className="text-[11px] text-[#5c5f66] tabular-nums">
+              {t('missions.resets')} {fmtTime(Math.max(0, ops.offerResetIn - elapsed))}
+            </span>
+          </div>
+          {arr(ops.offers).map((o) => (
+            <Card key={o.id} className="p-3.5 flex items-center gap-3">
+              <div className="flex h-9 w-9 items-center justify-center rounded-[8px] bg-[#141517] border border-[#2c2e33] text-[#c1c2c5] flex-shrink-0">
+                <Icon name="briefcase" className="w-[18px] h-[18px]" strokeWidth={1.75} />
+              </div>
+              <div className="flex flex-col min-w-0 flex-1 leading-tight">
+                <span className="text-[14px] font-semibold text-white truncate">{o.label}</span>
+                <span className="text-[12px] text-[#909296] truncate">{o.desc}</span>
+              </div>
+              <div className="flex flex-col items-end leading-tight flex-shrink-0">
+                <span className="text-[13px] font-semibold text-white tabular-nums">{fmtMoney(o.reward, currency)}</span>
+                <span className="text-[11px] text-[#909296]">+{o.rep} rep</span>
+              </div>
+              {ops.canMissions && (
+                <PrimaryButton
+                  small
+                  disabled={busy !== null || cooldown > 0}
+                  onClick={() => act('startMission', { offer: o.id })}
+                >
+                  {t('missions.start')}
+                </PrimaryButton>
+              )}
+            </Card>
+          ))}
+        </>
+      )}
+    </div>
+  )
+}
+
+function ContractsTab({ ops, t, busy, act, armed, arm, currency }) {
+  const [receivedAt] = useState(() => Date.now())
+  const [now, setNow] = useState(Date.now())
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(id)
+  }, [])
+  const elapsed = (now - receivedAt) / 1000
+
+  const [target, setTarget] = useState('')
+  const [reward, setReward] = useState('')
+  const [reason, setReason] = useState('')
+  const rewardVal = Math.floor(Number(reward)) || 0
+  const valid = Number(target) > 0 && rewardVal >= (ops.contractMin || 0)
+
+  return (
+    <div className="flex flex-col gap-3">
+      {ops.contractsEnabled && ops.canContracts && (
+        <Card className="p-4 flex flex-col gap-3">
+          <span className="text-[13px] font-semibold text-white">{t('contracts.place')}</span>
+          <div className="flex gap-3">
+            <div className="flex flex-col gap-1.5 w-32">
+              <span className="text-[12px] font-medium text-[#909296]">{t('contracts.target')}</span>
+              <TextInput value={target} onChange={(v) => setTarget(v.replace(/[^0-9]/g, ''))} placeholder="#" />
+            </div>
+            <div className="flex flex-col gap-1.5 w-36">
+              <span className="text-[12px] font-medium text-[#909296]">
+                {t('contracts.reward')} (min {fmtMoney(ops.contractMin, currency)})
+              </span>
+              <TextInput value={reward} onChange={(v) => setReward(v.replace(/[^0-9]/g, ''))} placeholder="0" />
+            </div>
+            <div className="flex flex-col gap-1.5 flex-1">
+              <span className="text-[12px] font-medium text-[#909296]">{t('contracts.reason')}</span>
+              <TextInput value={reason} onChange={setReason} maxLength={80} placeholder="…" />
+            </div>
+          </div>
+          <div className="flex items-center justify-between border-t border-[#373a40] pt-3">
+            <span className="text-[11px] text-[#909296] flex-1 pr-4">{t('contracts.escrow_hint')}</span>
+            <PrimaryButton
+              small
+              disabled={!valid || busy !== null}
+              onClick={() => {
+                act('placeContract', { target: Number(target), reward: rewardVal, reason: reason.trim() })
+                setTarget('')
+                setReward('')
+                setReason('')
+              }}
+            >
+              {t('contracts.submit')}
+              <Icon name="crosshair" className="w-3.5 h-3.5" strokeWidth={1.75} />
+            </PrimaryButton>
+          </div>
+        </Card>
+      )}
+      {!ops.canContracts && <p className="px-1 text-[12px] text-[#909296]">{t('contracts.no_permission_hint')}</p>}
+
+      <div className="flex flex-col gap-1.5">
+        <span className="px-1 text-[11px] font-medium text-[#909296] uppercase tracking-wide">{t('contracts.open')}</span>
+        {arr(ops.contracts).length === 0 && <p className="px-1 text-[12px] text-[#909296]">{t('contracts.none')}</p>}
+        {arr(ops.contracts).map((c) => {
+          const cancelKey = `ccancel:${c.id}`
+          return (
+            <Card key={c.id} className="p-3 flex items-center gap-3">
+              <div className="flex h-9 w-9 items-center justify-center rounded-[8px] bg-[#141517] border border-[#2c2e33] text-[#c1c2c5] flex-shrink-0">
+                <Icon name="crosshair" className="w-[18px] h-[18px]" strokeWidth={1.75} />
+              </div>
+              <div className="flex flex-col min-w-0 flex-1 leading-tight">
+                <span className="text-[14px] font-semibold text-white truncate">
+                  {c.targetName}
+                  <span className="ml-2 text-[13px] font-semibold text-[#c1c2c5] tabular-nums">
+                    {fmtMoney(c.reward, currency)}
+                  </span>
+                </span>
+                <span className="text-[12px] text-[#909296] truncate">
+                  {c.reason} · {t('contracts.by')} [{c.by}] · {t('contracts.expires')}{' '}
+                  {fmtLong(Math.max(0, c.expiresIn - elapsed))}
+                </span>
+              </div>
+              {c.mine && ops.canContracts && (
+                <OutlineButton
+                  small
+                  muted
+                  disabled={busy !== null}
+                  onClick={() => (armed === cancelKey ? act('cancelContract', { id: c.id }) : arm(cancelKey))}
+                >
+                  {armed === cancelKey ? t('contracts.cancel_confirm') : t('contracts.cancel')}
+                </OutlineButton>
+              )}
+            </Card>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+function LogsTab({ gang, t }) {
+  const [filter, setFilter] = useState('all')
+  const logs = arr(gang.log)
+  const kinds = [...new Set(logs.map((l) => l.kind))]
+  const shown = filter === 'all' ? logs : logs.filter((l) => l.kind === filter)
+  const label = (k) => {
+    const v = t(`logs.kind_${k}`)
+    return v.startsWith('logs.') ? k : v
+  }
+  const chip = (id, text) => (
+    <span
+      key={id}
+      onClick={() => setFilter(id)}
+      className={`px-2.5 py-1 rounded-full text-[11px] font-medium cursor-pointer select-none border transition-colors ${
+        filter === id
+          ? 'bg-white text-black border-white'
+          : 'bg-[#25262b] text-[#909296] border-[#373a40] hover:text-white'
+      }`}
+    >
+      {text}
+    </span>
+  )
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex items-center gap-1.5 flex-wrap px-1">
+        {chip('all', t('logs.all'))}
+        {kinds.map((k) => chip(k, label(k)))}
+      </div>
+      {shown.length === 0 && <p className="px-1 text-[12px] text-[#909296]">{t('logs.empty')}</p>}
+      <div className="flex flex-col gap-1.5">
+        {shown.map((l, i) => (
+          <Card key={i} className="px-3 py-2 flex items-center gap-2.5">
+            <span className="text-[10px] font-semibold uppercase tracking-wide text-[#5c5f66] w-16 flex-shrink-0">
+              {label(l.kind)}
+            </span>
+            <span className="text-[12px] text-[#c1c2c5] flex-1">{l.text}</span>
+            <span className="text-[11px] text-[#5c5f66] tabular-nums flex-shrink-0">{timeAgo(l.t)}</span>
+          </Card>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+const PERM_LIST = [
+  'invite', 'kick', 'promote', 'war', 'turf', 'deposit', 'withdraw',
+  'logs', 'missions', 'contracts', 'manage', 'ranks', 'disband',
+]
+
+function RanksTab({ gang, t, busy, act }) {
+  const [ranks, setRanks] = useState(() =>
+    arr(gang.ranksFull).map((r) => ({ name: r.name, perms: { ...(r.perms || {}) } }))
+  )
+  const update = (i, patch) => {
+    setRanks((prev) => prev.map((r, j) => (j === i ? { ...r, ...patch } : r)))
+  }
+  const togglePerm = (i, key) => {
+    setRanks((prev) =>
+      prev.map((r, j) =>
+        j === i ? { ...r, perms: { ...r.perms, [key]: !r.perms[key] } } : r
+      )
+    )
+  }
+  const addRank = () => {
+    setRanks((prev) => [...prev.slice(0, -1), { name: 'New Rank', perms: {} }, prev[prev.length - 1]])
+  }
+  const removeRank = (i) => {
+    setRanks((prev) => prev.filter((_, j) => j !== i))
+  }
+  const valid = ranks.length >= 2 && ranks.every((r) => r.name.trim().length >= 2)
+
+  return (
+    <div className="flex flex-col gap-3">
+      <p className="px-1 text-[12px] leading-relaxed text-[#909296]">{t('ranks.hint')}</p>
+      {ranks.map((r, i) => {
+        const isBoss = i === ranks.length - 1
+        return (
+          <Card key={i} className="p-3 flex flex-col gap-2">
+            <div className="flex items-center gap-2.5">
+              <span className="w-6 text-center text-[12px] font-semibold text-[#5c5f66] tabular-nums flex-shrink-0">
+                {i + 1}
+              </span>
+              <TextInput
+                value={r.name}
+                onChange={(v) => update(i, { name: v })}
+                maxLength={18}
+                placeholder={t('ranks.name_placeholder')}
+                className="w-44"
+              />
+              {isBoss && <Icon name="crown" className="w-4 h-4 text-[#c1c2c5]" strokeWidth={1.75} />}
+              <span className="flex-1" />
+              {!isBoss && ranks.length > 2 && (
+                <OutlineButton small muted disabled={busy !== null} onClick={() => removeRank(i)}>
+                  {t('ranks.remove')}
+                </OutlineButton>
+              )}
+            </div>
+            <div className="flex items-center gap-1.5 flex-wrap pl-8">
+              {PERM_LIST.map((key) => {
+                const on = isBoss || r.perms[key] === true
+                return (
+                  <span
+                    key={key}
+                    onClick={isBoss ? undefined : () => togglePerm(i, key)}
+                    className={`px-2 py-0.5 rounded-full text-[10.5px] font-medium select-none border transition-colors ${
+                      on
+                        ? 'bg-white text-black border-white'
+                        : 'bg-[#141517] text-[#909296] border-[#373a40] hover:text-white'
+                    } ${isBoss ? 'opacity-60' : 'cursor-pointer'}`}
+                  >
+                    {t(`ranks.perm_${key}`)}
+                  </span>
+                )
+              })}
+            </div>
+          </Card>
+        )
+      })}
+      <div className="flex items-center justify-between">
+        <OutlineButton small disabled={busy !== null || ranks.length >= 10} onClick={addRank}>
+          {t('ranks.add')}
+          <Icon name="plus" className="w-3.5 h-3.5" strokeWidth={2} />
+        </OutlineButton>
+        <PrimaryButton small disabled={!valid || busy !== null} onClick={() => act('updateRanks', { ranks })}>
+          {t('ranks.save')}
+        </PrimaryButton>
+      </div>
+    </div>
+  )
+}
+
 export default function GangPanel({ data, t, onClose, dispatch }) {
   const inGang = data.inGang
   const gang = data.gang
@@ -797,13 +1411,20 @@ export default function GangPanel({ data, t, onClose, dispatch }) {
   const tabs = useMemo(() => {
     if (inGang) {
       const list = [
-        { id: 'overview', icon: 'grid', label: t('tabs.overview') },
+        { id: 'dashboard', icon: 'grid', label: t('tabs.dashboard') },
         { id: 'members', icon: 'users', label: t('tabs.members'), count: gang.memberCount },
+        { id: 'bank', icon: 'bank', label: t('tabs.bank') },
       ]
       if (data.turf) {
         list.push({ id: 'turfs', icon: 'map', label: t('tabs.turfs') })
         list.push({ id: 'wars', icon: 'swords', label: t('tabs.wars'), count: arr(data.turf.wars).length })
       }
+      if (data.ops) {
+        list.push({ id: 'missions', icon: 'briefcase', label: t('tabs.missions') })
+        list.push({ id: 'contracts', icon: 'crosshair', label: t('tabs.contracts'), count: arr(data.ops.contracts).length })
+      }
+      if (gang.myPerms.logs) list.push({ id: 'logs', icon: 'list', label: t('tabs.logs') })
+      if (gang.myPerms.ranks) list.push({ id: 'ranks', icon: 'sliders', label: t('tabs.ranks') })
       list.push({ id: 'settings', icon: 'gear', label: t('tabs.settings') })
       return list
     }
@@ -811,7 +1432,7 @@ export default function GangPanel({ data, t, onClose, dispatch }) {
       { id: 'create', icon: 'plus', label: t('tabs.create') },
       { id: 'invites', icon: 'mail', label: t('tabs.invites'), count: arr(data.invites).length },
     ]
-  }, [inGang, gang, data.turf, data.invites, t])
+  }, [inGang, gang, data.turf, data.ops, data.invites, t])
 
   // Tab switching runs in two phases: the sidebar highlights the target
   // immediately, the old content plays its exit animation, then the content
@@ -931,9 +1552,12 @@ export default function GangPanel({ data, t, onClose, dispatch }) {
               key={shownTab}
               className={`${tabAnim === 'out' ? 'nex-tab-out' : 'nex-tab-in'} flex-1 overflow-y-auto [scrollbar-gutter:stable] px-5 pt-5 pb-4 flex flex-col gap-3 min-h-0`}
             >
-              {inGang && shownTab === 'overview' && <OverviewTab gang={gang} t={t} />}
+              {inGang && shownTab === 'dashboard' && <DashboardTab gang={gang} t={t} currency={data.currency} />}
               {inGang && shownTab === 'members' && (
                 <MembersTab gang={gang} t={t} busy={busy} act={act} armed={armed} arm={arm} />
+              )}
+              {inGang && shownTab === 'bank' && (
+                <BankTab gang={gang} t={t} busy={busy} act={act} currency={data.currency} />
               )}
               {inGang && shownTab === 'turfs' && data.turf && (
                 <TurfsTab
@@ -948,6 +1572,16 @@ export default function GangPanel({ data, t, onClose, dispatch }) {
               )}
               {inGang && shownTab === 'wars' && data.turf && (
                 <WarsTab turf={data.turf} t={t} busy={busy} act={act} armed={armed} arm={arm} />
+              )}
+              {inGang && shownTab === 'missions' && data.ops && (
+                <MissionsTab ops={data.ops} t={t} busy={busy} act={act} armed={armed} arm={arm} currency={data.currency} />
+              )}
+              {inGang && shownTab === 'contracts' && data.ops && (
+                <ContractsTab ops={data.ops} t={t} busy={busy} act={act} armed={armed} arm={arm} currency={data.currency} />
+              )}
+              {inGang && shownTab === 'logs' && <LogsTab gang={gang} t={t} />}
+              {inGang && shownTab === 'ranks' && (
+                <RanksTab gang={gang} t={t} busy={busy} act={act} />
               )}
               {inGang && shownTab === 'settings' && (
                 <SettingsTab gang={gang} t={t} busy={busy} act={act} armed={armed} arm={arm} />

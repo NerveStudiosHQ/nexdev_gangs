@@ -51,17 +51,96 @@ Config.Creation = {
     TagMax          = 5,
 }
 
--- Rank ladder, lowest first. The LAST entry is the boss rank — exactly one
--- member (the founder) holds it and it cannot be granted via promote.
--- Permissions: invite, kick, promote (covers demote), disband (boss-only by
--- convention, but configurable), war (declare / accept / deny / surrender),
--- turf (claim / abandon the gang's own turfs).
+-- DEFAULT rank ladder, lowest first — copied into each gang at creation, and
+-- from then on the boss edits their own gang's ranks (names, permissions,
+-- add/remove) from the tablet's Ranks tab. The LAST entry is the boss rank.
+-- Permission keys:
+--   invite    invite players                kick      kick members
+--   promote   promote/demote + callsigns?   disband   disband the gang
+--   war       declare/accept/deny/surrender turf      claim/abandon turfs
+--   deposit   deposit into the gang bank    withdraw  withdraw from the bank
+--   logs      view the activity log         missions  start/abandon missions
+--   contracts place/cancel contracts        manage    callsigns/notes/strikes
+--   ranks     edit the rank ladder
 Config.Ranks = {
-    { name = 'Recruit',   perms = {} },
-    { name = 'Member',    perms = {} },
-    { name = 'Enforcer',  perms = { invite = true } },
-    { name = 'Underboss', perms = { invite = true, kick = true, promote = true, war = true } },
-    { name = 'Boss',      perms = { invite = true, kick = true, promote = true, disband = true, war = true, turf = true } },
+    { name = 'Prospect',    perms = {} },
+    { name = 'Member',      perms = { deposit = true } },
+    { name = 'Veteran',     perms = { deposit = true, missions = true } },
+    { name = 'Shot Caller', perms = { deposit = true, missions = true, invite = true, contracts = true } },
+    { name = 'Enforcer',    perms = { deposit = true, missions = true, invite = true, contracts = true, kick = true, logs = true, manage = true } },
+    { name = 'Underboss',   perms = { deposit = true, withdraw = true, missions = true, invite = true, contracts = true, kick = true, logs = true, manage = true, promote = true, war = true } },
+    { name = 'Boss',        perms = { invite = true, kick = true, promote = true, disband = true, war = true, turf = true, deposit = true, withdraw = true, logs = true, missions = true, contracts = true, manage = true, ranks = true } },
+}
+
+-- ═══════════════════════════════════════════════════════════════════════════
+-- BANK, REPUTATION, LOGS
+-- ═══════════════════════════════════════════════════════════════════════════
+Config.Bank = {
+    -- Passive income per OWNED turf, credited to the gang bank in chunks.
+    TurfIncomePerHour = 200,
+    IncomeChunk       = 100,
+    MaxTx             = 50, -- transaction history length
+}
+
+Config.Rep = {
+    WarKill     = 5,   -- rep per war kill
+    TurfCapture = 25,  -- rep for becoming a turf's owner
+    -- Levels, lowest first. Each level above the first grants extra member
+    -- slots on top of Config.Gang.MaxMembers.
+    Levels = {
+        { rep = 0,    name = 'Street Crew' },
+        { rep = 150,  name = 'Hustlers' },
+        { rep = 400,  name = 'Made Crew' },
+        { rep = 900,  name = 'Syndicate' },
+        { rep = 1800, name = 'Cartel' },
+    },
+    MemberSlotsPerLevel = 2,
+}
+
+Config.Log = {
+    Max = 80, -- activity log entries kept per gang
+}
+
+-- ═══════════════════════════════════════════════════════════════════════════
+-- MISSIONS & CONTRACTS (all validation SERVER SIDE)
+-- ═══════════════════════════════════════════════════════════════════════════
+Config.Missions = {
+    Enabled     = true,
+    Cooldown    = 300, -- seconds between missions per gang
+    OfferRotate = 600, -- offered jobs reroll this often
+    OfferCount  = 3,
+    TimeLimit   = 900, -- seconds to finish a started mission
+    -- Rewards are paid into the GANG BANK, rep to the gang.
+    Types = {
+        {
+            id = 'delivery', label = 'Package run', rep = 10,
+            desc = 'Pick up a package and get it across town.',
+            reward = { min = 800, max = 1500 },
+            pickups = { vec3(101.0, -1073.5, 29.4), vec3(1135.2, -982.3, 46.4), vec3(-1487.0, -378.3, 40.2), vec3(816.4, -2154.4, 29.6) },
+            drops   = { vec3(1972.2, 3818.3, 33.4), vec3(2683.6, 3286.5, 55.2), vec3(-2196.7, 4289.4, 49.2), vec3(-421.3, 6136.2, 31.9) },
+        },
+        {
+            id = 'cartheft', label = 'Boost a car', rep = 15,
+            desc = 'Bring any car to the chop spot. No questions.',
+            reward = { min = 1200, max = 2200 },
+            drops = { vec3(868.5, -2969.3, 5.9), vec3(-449.9, -1693.3, 19.0), vec3(2340.5, 3049.5, 48.1) },
+        },
+        {
+            id = 'extortion', label = 'Shake down a store', rep = 12,
+            desc = 'Pay a store a visit and remind them who runs this block.',
+            reward = { min = 600, max = 1200 },
+            stores = { vec3(-48.5, -1757.5, 29.4), vec3(1163.4, -323.8, 69.2), vec3(-707.5, -914.3, 19.2), vec3(374.4, 325.6, 103.6), vec3(28.2, -1346.9, 29.5) },
+            holdSeconds = 10,
+        },
+    },
+}
+
+Config.Contracts = {
+    Enabled     = true,
+    MinReward   = 1000,  -- escrowed from the placing gang's bank
+    MaxOpen     = 15,    -- open contracts server-wide
+    ExpiryHours = 24,    -- unclaimed contracts refund to the placer's bank
+    Rep         = 20,    -- rep for the claiming gang
 }
 
 -- ═══════════════════════════════════════════════════════════════════════════

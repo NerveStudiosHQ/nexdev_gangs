@@ -19,6 +19,7 @@ client_scripts {
     'client/panel.lua',
     'client/interact.lua',
     'client/turfs.lua',
+    'client/ops.lua',
     'client/main.lua',
 }
 
@@ -28,6 +29,7 @@ server_scripts {
     'server/callback.lua',
     'server/gangs.lua',
     'server/turfs.lua',
+    'server/ops.lua',
     'server/interact.lua',
 }
 
