@@ -220,10 +220,21 @@ function Interact.PutInTrunk(targetPed, veh)
 
     local style = Config.Interact.TrunkThrowAnim
     if style == true then style = 'kidnap' end
+    local held = Interact.carrying == serverId
 
-    local choreographed = Interact.carrying == serverId and style and not Interact.throwing
-    local kidnap, heaved = false, false
+    -- The paired kidnap drag works both off the shoulder AND on a standing
+    -- victim (the source scene is literally grabbing someone upright); the
+    -- heave only makes sense with someone on your shoulder.
+    local kidnap = style == 'kidnap' and not Interact.throwing
+        and kidnapUsable(KIDNAP.carrier) and kidnapUsable(KIDNAP.victim)
+    local choreographed = kidnap or (held and style and not Interact.throwing)
+    local heaved = false
     local choreo = false
+
+    if Config.Debug then
+        print(('[nexdev_gangs] trunk stash: style=%s held=%s kidnap=%s choreographed=%s')
+            :format(tostring(style), tostring(held), tostring(kidnap), tostring(choreographed)))
+    end
 
     if choreographed then
         -- Player input is ours for the duration — no steering out of it.
@@ -235,8 +246,6 @@ function Interact.PutInTrunk(targetPed, veh)
             end
         end)
 
-        kidnap = style == 'kidnap' and kidnapUsable(KIDNAP.carrier) and kidnapUsable(KIDNAP.victim)
-
         local ped = PlayerPedId()
         local dims = GetModelDimensions(GetEntityModel(veh))
         -- Kidnap scene: walk to the anim's authored start point so playback
@@ -247,12 +256,12 @@ function Interact.PutInTrunk(targetPed, veh)
             TaskFollowNavMeshToCoord(ped, stand.x, stand.y, stand.z, 1.0, 4000, 0.3, false, 0.0)
             local deadline = GetGameTimer() + 4000
             while GetGameTimer() < deadline
-                and Interact.carrying == serverId
+                and (not held or Interact.carrying == serverId)
                 and #(GetEntityCoords(PlayerPedId()) - stand) > 1.2 do
                 Wait(100)
             end
         end
-        if Interact.carrying ~= serverId then -- dropped mid-walk (death, /release)
+        if held and Interact.carrying ~= serverId then -- dropped mid-walk (death, /release)
             choreo = false
             return
         end
