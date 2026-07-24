@@ -94,6 +94,11 @@ Config.Interact = {
     --   false    — instant, no choreography.
     TrunkThrowAnim = 'kidnap',
 
+    -- The kidnap scene was authored for TWO kidnappers: spawn a temporary
+    -- NPC to play the second half so it looks like the original event.
+    -- Model name, or false for no helper.
+    TrunkThrowNpc = 'g_m_m_chicold_01',
+
     -- Victim can hold E to break out of a trunk.
     TrunkEscape = {
         Enabled     = true,

@@ -161,6 +161,7 @@ local KIDNAP = {
     dict          = 'random@kidnap_girl',
     carrier       = 'ig_1_guy1_drag_into_van',
     victim        = 'ig_1_girl_drag_into_van',
+    helper        = 'ig_1_guy2_drag_into_van', -- played by the temporary NPC
     -- Manual nudge on top of the auto-anchoring, vehicle-local axes. The
     -- small z lift compensates the anim's authored lean sitting the victim
     -- slightly into the pavement.
@@ -219,12 +220,16 @@ end
 --- scenes don't replicate, so remote clients would see the ped "falling"
 --- through raw position updates with no anim. Networked scenes sync the
 --- animation to every client. Returns the net scene handle.
-local function kidnapPlay(ped, veh, anim)
+local function kidnapPlay(ped, veh, anim, helperPed)
     local pos, rot = Interact.KidnapScene(veh)
     local scene = NetworkCreateSynchronisedScene(pos.x, pos.y, pos.z, rot.x, rot.y, rot.z,
         2, false, false, 1.0, 0.0, 1.0)
     NetworkAddPedToSynchronisedScene(ped, scene, KIDNAP.dict, anim,
         1000.0, -1000.0, 1, 16, 1000.0, 0)
+    if helperPed then
+        NetworkAddPedToSynchronisedScene(helperPed, scene, KIDNAP.dict, KIDNAP.helper,
+            1000.0, -1000.0, 1, 16, 1000.0, 0)
+    end
     NetworkStartSynchronisedScene(scene)
     if Config.Debug then
         print(('[nexdev_gangs] kidnap netscene %d: %s @ %.1f,%.1f,%.1f rotZ %.0f (dur %.1fs)')
@@ -333,7 +338,25 @@ function Interact.PutInTrunk(targetPed, veh)
             -- its own networked scene with the identical transform.
             Interact.throwing = true
             local ped = PlayerPedId()
-            local scene = kidnapPlay(ped, veh, KIDNAP.carrier)
+
+            -- Second kidnapper: a temporary networked NPC in OUR scene, so he
+            -- is frame-locked to the carrier's half and replicates to everyone.
+            local helper
+            if Config.Interact.TrunkThrowNpc and kidnapUsable(KIDNAP.helper) then
+                local model = joaat(Config.Interact.TrunkThrowNpc)
+                if loadModel(model) then
+                    local pos, rot = Interact.KidnapScene(veh)
+                    local start = GetAnimInitialOffsetPosition(KIDNAP.dict, KIDNAP.helper,
+                        pos.x, pos.y, pos.z, rot.x, rot.y, rot.z, 0.0, 2)
+                    helper = CreatePed(4, model, start.x, start.y, start.z, rot.z, true, true)
+                    SetEntityInvincible(helper, true)
+                    SetBlockingOfNonTemporaryEvents(helper, true)
+                    SetModelAsNoLongerNeeded(model)
+                    Interact.kidnapHelper = helper
+                end
+            end
+
+            local scene = kidnapPlay(ped, veh, KIDNAP.carrier, helper)
             local ms = math.min(KIDNAP.maxMs,
                 math.floor(GetAnimDuration(KIDNAP.dict, KIDNAP.carrier) * 1000) - 200)
             local deadline = GetGameTimer() + ms
@@ -343,6 +366,8 @@ function Interact.PutInTrunk(targetPed, veh)
             end
             NetworkStopSynchronisedScene(scene)
             ClearPedTasks(PlayerPedId())
+            if helper and DoesEntityExist(helper) then DeleteEntity(helper) end
+            Interact.kidnapHelper = nil
         elseif heaved then
             Wait(800) -- let the heave play out before unlocking the pose flag
         end
@@ -763,6 +788,9 @@ end)
 AddEventHandler('onResourceStop', function(res)
     if res ~= GetCurrentResourceName() then return end
     for idx in pairs(bagProps) do removeBagProp(idx) end
+    if Interact.kidnapHelper and DoesEntityExist(Interact.kidnapHelper) then
+        DeleteEntity(Interact.kidnapHelper)
+    end
 end)
 
 -- Manual release for the carrier ('/release' as a fallback next to the
