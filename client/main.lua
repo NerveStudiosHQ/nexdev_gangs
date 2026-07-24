@@ -1,7 +1,3 @@
--- Third-eye registration. Options appear on other players and on vehicle
--- trunks; every selection round-trips through the server, which re-validates
--- distance, permissions and occupancy.
-
 local function selfFree()
     return not Interact.carrying and not Interact.heldBy and not Interact.trunkNetId
         and not Interact.ziptied and not Interact.bagged
@@ -133,8 +129,6 @@ CreateThread(function()
             label = 'Put in trunk',
             icon = 'fa-solid fa-truck-ramp-box',
             canInteract = function(entity)
-                -- Either grab a restrained player directly, or stash the one
-                -- currently on your shoulder.
                 if Interact.carrying and Interact.ServerId(entity) == Interact.carrying then return true end
                 return selfFree() and Interact.CanBeVictim(entity)
             end,

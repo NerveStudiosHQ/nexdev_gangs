@@ -27,19 +27,16 @@ local function getPlayer(src)
 end
 Bridge.GetPlayer = getPlayer
 
---- Durable per-character identifier gang membership is keyed on.
 function Bridge.GetIdentifier(src)
     local p = getPlayer(src)
     if not p then return nil end
     if framework == 'esx' then return p.identifier end
     if framework == 'none' then
-        -- Standalone fallback: license identifier (per account, not per char).
         return GetPlayerIdentifierByType(src, 'license')
     end
     return p.PlayerData.citizenid
 end
 
---- Character display name (falls back to the connection name).
 function Bridge.GetCharName(src)
     local p = getPlayer(src)
     if p then
@@ -64,7 +61,6 @@ local function getAccountMoney(p, account)
     return p.PlayerData.money[account] or 0
 end
 
---- Takes `amount` from `account` ('cash' | 'bank'). Returns true on success.
 function Bridge.RemoveMoney(src, amount, account)
     local p = getPlayer(src)
     if not p then return false end
@@ -92,8 +88,6 @@ function Bridge.AddMoney(src, amount, account)
     return true
 end
 
---- True when the player carries at least one of `item`. The standalone
---- fallback has no inventory, so item requirements pass there.
 function Bridge.HasItem(src, item)
     local p = getPlayer(src)
     if not p then return false end

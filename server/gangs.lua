@@ -1,9 +1,3 @@
--- Gang state. Everything that matters is decided here — the client only ever
--- asks; it is never trusted.
---   gangs[id]              = { id, name, tag, created, members = { [identifier] = { name, rank, joined } } }
---   memberIndex[identifier] = gangId
---   invites[identifier]     = { [gangId] = { by, time } }
--- Persisted as JSON in a resource KVP, so no database dependency.
 Gangs = {}
 
 local gangs       = {}
@@ -14,10 +8,8 @@ local KVP_DATA = 'nexdev_gangs:data'
 
 local BOSS_RANK = #Config.Ranks
 
--- ── Persistence ─────────────────────────────────────────────────────────────
 local saveQueued = false
 local function save()
-    -- Debounced: many mutations in one tick still write once.
     if saveQueued then return end
     saveQueued = true
     SetTimeout(500, function()
@@ -37,7 +29,6 @@ local function load()
     gangs = data
     for id, gang in pairs(gangs) do
         for identifier, m in pairs(gang.members or {}) do
-            -- Clamp ranks in case Config.Ranks shrank since the save.
             if type(m.rank) ~= 'number' or m.rank < 1 then m.rank = 1 end
             if m.rank > BOSS_RANK then m.rank = BOSS_RANK end
             memberIndex[identifier] = id
@@ -51,7 +42,6 @@ AddEventHandler('onResourceStop', function(res)
     SetResourceKvp(KVP_DATA, json.encode(gangs))
 end)
 
--- ── Helpers ─────────────────────────────────────────────────────────────────
 local function rankPerms(rank)
     local def = Config.Ranks[rank]
     return def and def.perms or {}
@@ -62,8 +52,6 @@ local function rankName(rank)
     return def and def.name or ('Rank %d'):format(rank)
 end
 
---- identifier -> src for currently connected players (rebuilt on demand,
---- cached briefly — member lists are only built on UI fetches).
 local onlineCache, onlineCacheAt = {}, 0
 local function onlineMap()
     local now = GetGameTimer()
@@ -89,25 +77,21 @@ local function gangOf(identifier)
     return id and gangs[id] or nil
 end
 
---- Public for interact.lua: gang id of a player (nil when gangless).
 function Gangs.GangIdOf(src)
     local identifier = Bridge.GetIdentifier(src)
     return identifier and memberIndex[identifier] or nil
 end
 
--- ── Public surface for turfs.lua ────────────────────────────────────────────
 function Gangs.Get(id)
     return id and gangs[id] or nil
 end
 
--- Gangs created before colors existed fall back to a stable palette pick.
 local FALLBACK_COLORS = {
     { r = 224, g = 50,  b = 50 },  { r = 255, g = 133, b = 85 },  { r = 240, g = 200, b = 80 },
     { r = 114, g = 204, b = 114 }, { r = 0,   g = 150, b = 150 }, { r = 93,  g = 182, b = 229 },
     { r = 171, g = 60,  b = 230 }, { r = 255, g = 105, b = 180 },
 }
 
---- The gang's display color ({r,g,b}), always defined.
 function Gangs.ColorOf(id)
     local gang = id and gangs[id] or nil
     if gang and type(gang.color) == 'table' and tonumber(gang.color.r) then
@@ -123,7 +107,6 @@ function Gangs.All()
     return gangs
 end
 
---- True when the player's rank grants `perm`.
 function Gangs.HasPerm(src, perm)
     local identifier = Bridge.GetIdentifier(src)
     local gang = gangOf(identifier)
@@ -131,8 +114,6 @@ function Gangs.HasPerm(src, perm)
     return rankPerms(gang.members[identifier].rank)[perm] == true
 end
 
---- Notifies every online member of a gang; permFilter limits to members
---- whose rank grants that permission.
 function Gangs.NotifyGang(gangId, message, ntype, permFilter)
     local gang = gangs[gangId]
     if not gang then return end
@@ -161,7 +142,6 @@ local function pruneInvites(identifier)
     return list
 end
 
--- ── UI payloads ─────────────────────────────────────────────────────────────
 local function memberPayload(gang, viewerIdentifier)
     local online = onlineMap()
     local list = {}
@@ -183,8 +163,6 @@ local function memberPayload(gang, viewerIdentifier)
     return list
 end
 
---- The panel data for one player (their view of their gang, or the gangless
---- create/invites view).
 local function payloadFor(src)
     local identifier = Bridge.GetIdentifier(src)
     if not identifier then return nil end
@@ -202,7 +180,6 @@ local function payloadFor(src)
         return {
             inGang   = true,
             currency = Config.CurrencySymbol,
-            -- turfs.lua loads after this file; guard for Turf.Enabled = false.
             turf     = Turfs and Turfs.PanelPayload(gang.id, rankPerms(me.rank)) or nil,
             gang = {
                 id          = gang.id,
@@ -245,8 +222,6 @@ local function payloadFor(src)
     }
 end
 
---- Push fresh panel data (and gang summary for target options) to every
---- online member of `gang`, plus any extra sources (kicked player etc.).
 local function pushRefresh(gang, extraSrcs)
     local online = onlineMap()
     local sent = {}
@@ -266,8 +241,6 @@ local function pushRefresh(gang, extraSrcs)
     end
 end
 
--- More public surface for turfs.lua (declared here because payloadFor and
--- pushRefresh are locals defined above).
 function Gangs.PayloadFor(src)
     return payloadFor(src)
 end
@@ -277,7 +250,6 @@ function Gangs.PushRefresh(gangId)
     if gang then pushRefresh(gang) end
 end
 
--- ── Creation ────────────────────────────────────────────────────────────────
 local idCounter = 0
 local function newGangId(name)
     local slug = name:lower():gsub('[^%w]+', '-'):gsub('^%-', ''):gsub('%-$', '')
@@ -308,7 +280,6 @@ local function createGang(founderIdentifier, founderName, name, tag, color)
     return gangs[id]
 end
 
--- ── Callbacks ───────────────────────────────────────────────────────────────
 Callback.Register('getGangData', function(src, _)
     return payloadFor(src)
 end)
@@ -432,8 +403,6 @@ Callback.Register('setRank', function(src, payload)
     if not target or payload.member == identifier then return { ok = false, error = 'bad_request' } end
 
     local newRank = math.floor(payload.rank)
-    -- You can only manage members below you, and only within ranks below you.
-    -- The boss rank is never grantable — it belongs to the founder.
     if target.rank >= myRank or newRank >= myRank or newRank >= BOSS_RANK or newRank < 1 then
         return { ok = false, error = 'no_permission' }
     end
@@ -531,9 +500,6 @@ Callback.Register('disbandGang', function(src, _)
     return { ok = true, data = payloadFor(src) }
 end)
 
--- ── Admin panel (in game, ace `nexdev_gangs.admin`) ─────────────────────────
---- Disband used by the admin panel and the console command: notifies every
---- member (admin-initiated, so nobody is exempt) and cleans up turf state.
 local function forceDisband(gang)
     local online = onlineMap()
     local affected = {}
@@ -629,7 +595,7 @@ Callback.Register('admin:setColor', function(src, payload)
     gang.color = color
     save()
     pushRefresh(gang)
-    if Turfs then Turfs.Broadcast() end -- recolor the map blips everywhere
+    if Turfs then Turfs.Broadcast() end
     return { ok = true, adminData = adminPayload() }
 end)
 
@@ -643,9 +609,6 @@ Callback.Register('admin:disband', function(src, payload)
     return { ok = true, adminData = adminPayload() }
 end)
 
--- ── Admin commands ──────────────────────────────────────────────────────────
--- Server console / txAdmin always works; in-game players need the ace
--- permission `nexdev_gangs.admin` (add_ace group.admin nexdev_gangs.admin allow).
 local function isAdmin(source)
     return source == 0 or IsPlayerAceAllowed(source, 'nexdev_gangs.admin')
 end
@@ -665,7 +628,6 @@ RegisterCommand('gangs_list', function(source)
     end
 end, true)
 
--- gangs_create <serverId> <tag> <name...> — founds a gang with that player as boss.
 RegisterCommand('gangs_create', function(source, args)
     if not isAdmin(source) then return end
     local target = tonumber(args[1])

@@ -1,14 +1,3 @@
--- Server arbitration for player-on-player interactions. The server owns who
--- is carrying/escorting whom and which trunk holds whom; clients only do the
--- world work (attach, anims) after approval. Restraint state (dead / cuffed /
--- hands-up) is checked on the acting client — anims and death replicate —
--- while distance, occupancy and rate limits are enforced here.
---   carriers[src]    = { victim = src, mode = 'carry'|'escort' }
---   heldBy[victim]   = carrier src
---   trunks[netId]    = victim src
---   inTrunk[victim]  = netId
---   ziptied[victim]  = true (mirrored to player state bag `nex_ziptied`)
---   bagged[victim]   = true (mirrored to player state bag `nex_bagged`)
 local carriers = {}
 local heldBy   = {}
 local trunks   = {}
@@ -24,7 +13,7 @@ local function vehicleFromNetId(netId)
     if type(netId) ~= 'number' then return nil end
     local ok, ent = pcall(NetworkGetEntityFromNetworkId, netId)
     if not ok or not ent or ent == 0 or not DoesEntityExist(ent) then return nil end
-    if GetEntityType(ent) ~= 2 then return nil end -- vehicles only
+    if GetEntityType(ent) ~= 2 then return nil end
     return ent
 end
 
@@ -33,7 +22,6 @@ local function gangAllowed(src)
     return Gangs.GangIdOf(src) ~= nil
 end
 
---- Ends a carry/escort pair from either side. Notifies both clients.
 local function releaseHeld(carrier)
     local hold = carriers[carrier]
     if not hold then return end
@@ -52,7 +40,6 @@ local function clearTrunkState(netId, victim)
     end
 end
 
--- ── Carry / escort ──────────────────────────────────────────────────────────
 Callback.Register('interact:start', function(src, payload)
     if type(payload) ~= 'table' or type(payload.target) ~= 'number' then
         return { ok = false, error = 'bad_request' }
@@ -83,7 +70,6 @@ Callback.Register('interact:stop', function(src, _)
     return { ok = true }
 end)
 
--- ── Trunk ───────────────────────────────────────────────────────────────────
 Callback.Register('interact:trunkPut', function(src, payload)
     if type(payload) ~= 'table' or type(payload.target) ~= 'number' then
         return { ok = false, error = 'bad_request' }
@@ -103,8 +89,6 @@ Callback.Register('interact:trunkPut', function(src, payload)
         return { ok = false, error = 'too_far' }
     end
 
-    -- Either the victim is being carried by the requester (attached, so no
-    -- distance check between them), or they are free-standing nearby.
     local hold = carriers[src]
     local carryingTarget = hold and hold.victim == target
     if not carryingTarget then
@@ -117,8 +101,6 @@ Callback.Register('interact:trunkPut', function(src, payload)
     end
     if inTrunk[target] then return { ok = false, error = 'busy' } end
 
-    -- Choreography style relayed to the victim; valid for both the carried
-    -- and the standing-victim stash (distance was validated above).
     local style = payload.style == 'kidnap' and 'kidnap' or nil
 
     trunks[netId] = target
@@ -149,9 +131,6 @@ Callback.Register('interact:trunkOut', function(src, payload)
     return { ok = true }
 end)
 
--- Victim frees themselves: allowed when escape is enabled, or unconditionally
--- when the vehicle no longer exists server-side (despawned/destroyed) so
--- nobody stays soft-locked in a ghost trunk.
 Callback.Register('interact:trunkEscape', function(src, _)
     local netId = inTrunk[src]
     if not netId then return { ok = false } end
@@ -162,16 +141,11 @@ Callback.Register('interact:trunkEscape', function(src, _)
     return { ok = true }
 end)
 
--- ── Ziptie / head bag ───────────────────────────────────────────────────────
--- Restraint flags live here and mirror to replicated player state bags so
--- every client (target canInteract, Config.IsRestrained) can read them.
 local function setRestraint(map, key, target, on)
     map[target] = on and true or nil
     Player(target).state:set(key, on and true or nil, true)
 end
 
---- Shared validation for the hostile half (apply). Freeing someone is not a
---- hostile act, so cut/unbag skip the gang requirement — mirroring trunkOut.
 local function checkApply(src, payload, cfg)
     if type(payload) ~= 'table' or type(payload.target) ~= 'number' then return nil, 'bad_request' end
     if not cfg.Enabled then return nil, 'bad_request' end
@@ -213,8 +187,6 @@ Callback.Register('interact:unziptie', function(src, payload)
     return { ok = true }
 end)
 
--- Victim struggles out of the zipties (client enforces the hold time; the
--- flag here is what matters).
 Callback.Register('interact:ziptieEscape', function(src, _)
     if not ziptied[src] then return { ok = false } end
     if not Config.Interact.Ziptie.Escape.Enabled then return { ok = false } end
@@ -252,31 +224,27 @@ Callback.Register('interact:unbag', function(src, payload)
     return { ok = true }
 end)
 
--- ── Cleanup ─────────────────────────────────────────────────────────────────
 AddEventHandler('playerDropped', function()
     local src = source
 
-    releaseHeld(src) -- src was carrying someone
+    releaseHeld(src)
 
-    local carrier = heldBy[src] -- src was being carried
+    local carrier = heldBy[src]
     if carrier then
         heldBy[src] = nil
         carriers[carrier] = nil
         TriggerClientEvent('nexdev_gangs:client:carryEnded', carrier)
     end
 
-    local netId = inTrunk[src] -- src was in a trunk
+    local netId = inTrunk[src]
     if netId then
         clearTrunkState(netId, src)
     end
 
-    -- State bags die with the player; only our tables need clearing.
     ziptied[src] = nil
     bagged[src] = nil
 end)
 
--- Player state bags outlive the resource, so strip our flags on stop or
--- players stay "ziptied" with nothing able to free them.
 AddEventHandler('onResourceStop', function(res)
     if res ~= GetCurrentResourceName() then return end
     for src in pairs(ziptied) do Player(src).state:set('nex_ziptied', nil, true) end

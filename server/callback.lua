@@ -1,6 +1,3 @@
--- Minimal server-side callback registry. Clients invoke by name; every handler
--- receives the true source and must do its own validation — nothing from the
--- client payload is trusted.
 Callback = {}
 
 local handlers = {}

@@ -1,14 +1,7 @@
--- Turf heat map on the pause-menu map (colored radius blips) and war-death
--- reporting. Ownership/heat AND zone geometry come from server broadcasts —
--- boss-claimed turfs are not in the client config, so blips are built purely
--- from snapshots. The tablet re-pulls fresh panel data on every broadcast.
 if not Config.Turf.Enabled then return end
 
--- ── Blips ───────────────────────────────────────────────────────────────────
-local blips = {} -- zoneId -> blip handle
+local blips = {}
 
--- SetBlipColour only accepts GTA's palette indices, so a gang's RGB maps to
--- the nearest one. Approximate RGB per index.
 local BLIP_COLORS = {
     { 1, 224, 50, 50 },   { 6, 194, 80, 80 },    { 17, 255, 133, 85 },  { 5, 240, 200, 80 },
     { 46, 235, 190, 90 }, { 2, 114, 204, 114 },  { 25, 45, 110, 45 },   { 30, 0, 150, 150 },
@@ -26,7 +19,6 @@ local function nearestBlipColor(c)
     return best
 end
 
---- Fallback for snapshots without a color (shouldn't happen, but cheap).
 local function hashColor(gangId)
     local colors = Config.Turf.Blips.Colors
     local sum = 0
@@ -50,12 +42,11 @@ local function applySnapshot(snapshot)
                 SetBlipColour(blip, entry.color and nearestBlipColor(entry.color) or hashColor(entry.owner))
                 SetBlipAlpha(blip, math.floor(cfg.MinAlpha + (cfg.MaxAlpha - cfg.MinAlpha) * entry.heat))
             else
-                SetBlipColour(blip, 40) -- unclaimed: neutral gray, barely there
+                SetBlipColour(blip, 40)
                 SetBlipAlpha(blip, cfg.MinAlpha)
             end
         end
     end
-    -- Zones that vanished (abandoned/admin-deleted claims) lose their blip.
     for id, blip in pairs(blips) do
         if not seen[id] then
             if DoesBlipExist(blip) then RemoveBlip(blip) end
@@ -67,7 +58,6 @@ end
 RegisterNetEvent('nexdev_gangs:client:turfs', function(snapshot)
     if type(snapshot) ~= 'table' then return end
     applySnapshot(snapshot)
-    -- Keep the open tablet live: heat and war scores move on server ticks.
     if Panel.open then
         CreateThread(function()
             local data = Callback.Await('getGangData')
@@ -78,7 +68,6 @@ RegisterNetEvent('nexdev_gangs:client:turfs', function(snapshot)
     end
 end)
 
--- Prime the blips on join (broadcasts only reach clients already connected).
 CreateThread(function()
     for _ = 1, 6 do
         Wait(2000)
@@ -97,9 +86,6 @@ AddEventHandler('onResourceStop', function(res)
     end
 end)
 
--- ── War death reporting ─────────────────────────────────────────────────────
--- The victim reports their own death plus the killer; the server checks both
--- gangs, the active war, and that the killer is actually nearby.
 CreateThread(function()
     local reported = false
     while true do

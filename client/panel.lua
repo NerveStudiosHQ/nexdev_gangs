@@ -1,6 +1,3 @@
--- Gang panel lifecycle. All decisions (ranks, invites, membership, wars)
--- happen server side — this file only moves data between the server and the
--- NUI, and dresses the panel up as a tablet in the player's hands.
 Panel = { open = false }
 
 local function updateSelf(data)
@@ -9,7 +6,6 @@ local function updateSelf(data)
     GangSelf.perms = data.inGang and data.gang and data.gang.myPerms or {}
 end
 
--- ── Tablet prop + animation ─────────────────────────────────────────────────
 local TABLET_DICT, TABLET_ANIM = 'amb@code_human_in_bus_passenger_idles@female@tablet@base', 'base'
 local tabletObj
 
@@ -49,7 +45,6 @@ end)
 
 function Panel.Open()
     if Panel.open then return end
-    -- Not while restrained/carried/in a trunk (tied hands can't hold a tablet).
     if Interact.heldBy or Interact.trunkNetId or Interact.ziptied then return end
     local data = Callback.Await('getGangData')
     if not data then
@@ -76,8 +71,6 @@ RegisterNUICallback('close', function(_, cb)
     cb({ ok = true })
 end)
 
--- NUI action → server callback. Handlers validate everything server side;
--- successful mutations return { ok, data } and the UI re-renders from data.
 local actions = {
     create        = 'createGang',
     leave         = 'leaveGang',
@@ -102,7 +95,6 @@ for nuiName, cbName in pairs(actions) do
     end)
 end
 
--- ── Admin panel (ace-gated server side) ─────────────────────────────────────
 function Panel.OpenAdmin()
     if Panel.open then return end
     local res = Callback.Await('admin:getPanel')
@@ -116,8 +108,6 @@ function Panel.OpenAdmin()
     tabletOn()
 end
 
--- Admin NUI actions skip updateSelf: their responses carry adminData, not the
--- player's own gang payload.
 local adminActions = {
     adminCreate  = 'admin:createGang',
     adminColor   = 'admin:setColor',
@@ -134,8 +124,6 @@ RegisterCommand(Config.AdminCommand, function()
     Panel.OpenAdmin()
 end, false)
 
--- Server push after any gang mutation: refresh the target-option cache and,
--- when the panel is open, the UI.
 RegisterNetEvent('nexdev_gangs:client:gangRefresh', function(data)
     updateSelf(data)
     if Panel.open then
@@ -143,8 +131,6 @@ RegisterNetEvent('nexdev_gangs:client:gangRefresh', function(data)
     end
 end)
 
--- Prime GangSelf so target options work before the panel is ever opened.
--- Retries because the character may not be loaded yet (multichar etc.).
 CreateThread(function()
     for _ = 1, 6 do
         Wait(2000)

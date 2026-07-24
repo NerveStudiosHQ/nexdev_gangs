@@ -1,13 +1,3 @@
--- Turf influence + gang wars. Zones come from Config.Turf.Zones; each zone
--- tracks influence per gang. A server tick awards influence to gangs with a
--- member standing inside and decays absent gangs; the gang with the most
--- influence (>= MinOwnInfluence) owns the turf. Wars are proposed from the
--- tablet and accepted/denied by the defender; while active, presence gains
--- against the owner are boosted and war kills inside a zone move influence.
---   influence[zoneId] = { [gangId] = pts }
---   wars[warId]       = { id, attacker, defender, state = 'proposed'|'active',
---                         proposedBy, proposedAt, startedAt, endsAt, kills = { [gangId] = n } }
---   cooldowns[pair]   = os.time() before which those two gangs cannot war again
 Turfs = {}
 
 if not Config.Turf.Enabled then
@@ -21,12 +11,9 @@ local influence     = {}
 local wars          = {}
 local cooldowns     = {}
 local warCounter    = 0
-local customZones   = {} -- boss-claimed turfs, persisted alongside the rest
+local customZones   = {}
 local customCounter = 0
 
--- Config zones + claimed zones, rebuilt whenever a claimed turf changes.
--- Claimed entries carry plain {x,y,z} coords (vec3 does not survive JSON)
--- plus `custom = true` and `createdBy = gangId`.
 local zones = {}
 local function rebuildZones()
     zones = {}
@@ -36,7 +23,6 @@ end
 
 local KVP_TURFS = 'nexdev_gangs:turfs'
 
--- ── Persistence (same debounce pattern as gangs.lua) ────────────────────────
 local saveQueued = false
 local function save()
     if saveQueued then return end
@@ -62,7 +48,6 @@ local function load()
         print('^1[nexdev_gangs] Stored turf data could not be parsed — starting empty^0')
         return
     end
-    -- json turns empty Lua maps into arrays; only accept real maps.
     if type(data.influence) == 'table' then influence = data.influence end
     if type(data.wars) == 'table' then wars = data.wars end
     if type(data.cooldowns) == 'table' then cooldowns = data.cooldowns end
@@ -81,7 +66,6 @@ AddEventHandler('onResourceStop', function(res)
     }))
 end)
 
--- ── Helpers ─────────────────────────────────────────────────────────────────
 local function pairKey(a, b)
     if a < b then return a .. '|' .. b end
     return b .. '|' .. a
@@ -92,7 +76,6 @@ local function inZone(z, coords)
     return dx * dx + dy * dy <= z.radius * z.radius
 end
 
---- Gang with the highest influence at or above MinOwnInfluence.
 local function ownerOf(zoneId)
     local inf = influence[zoneId]
     if not inf then return nil end
@@ -105,7 +88,6 @@ local function ownerOf(zoneId)
     return bestGang, bestPts
 end
 
---- Any war (proposed or active) between two gangs.
 local function warBetween(a, b)
     for _, war in pairs(wars) do
         if (war.attacker == a and war.defender == b)
@@ -121,9 +103,6 @@ local function activeWarBetween(a, b)
     return (war and war.state == 'active') and war or nil
 end
 
--- ── Map broadcast (drives the client blips) ─────────────────────────────────
--- Carries zone geometry too: claimed turfs are not in the client's config, so
--- blips are built entirely from these snapshots.
 local function mapSnapshot()
     local out = {}
     for i, z in ipairs(zones) do
@@ -148,7 +127,6 @@ local function broadcastMap()
     TriggerClientEvent('nexdev_gangs:client:turfs', -1, mapSnapshot())
 end
 
---- Public: gangs.lua re-broadcasts after admin recolors a gang.
 function Turfs.Broadcast()
     broadcastMap()
 end
@@ -157,7 +135,6 @@ Callback.Register('turf:getMap', function(_, _)
     return mapSnapshot()
 end)
 
--- ── Panel payload (tablet Turf Map + Wars tabs) ─────────────────────────────
 function Turfs.PanelPayload(viewerGangId, perms)
     local now = os.time()
     local canWar = perms.war == true
@@ -222,7 +199,6 @@ function Turfs.PanelPayload(viewerGangId, perms)
                     proposedBy = war.proposedBy,
                     expiresIn = war.state == 'proposed'
                         and math.max(0, war.proposedAt + Config.Turf.War.ProposalExpiryMinutes * 60 - now) or nil,
-                    -- -1 means "until surrender"
                     endsIn = war.state == 'active'
                         and (war.endsAt and math.max(0, war.endsAt - now) or -1) or nil,
                     myKills = war.kills[viewerGangId] or 0,
@@ -253,7 +229,6 @@ function Turfs.PanelPayload(viewerGangId, perms)
     return { canWar = canWar, zones = zonesOut, wars = warsOut, rivals = rivals, custom = customOut }
 end
 
--- ── Claimed turfs ───────────────────────────────────────────────────────────
 Callback.Register('turf:create', function(src, payload)
     local cfg = Config.Turf.Custom
     if type(payload) ~= 'table' or type(payload.label) ~= 'string' then
@@ -307,7 +282,6 @@ Callback.Register('turf:create', function(src, payload)
     }
     customZones[#customZones + 1] = zone
     rebuildZones()
-    -- Planting the flag: the claiming gang owns its new turf outright.
     influence[zone.id] = { [myGang] = Config.Turf.MinOwnInfluence }
     save()
     broadcastMap()
@@ -365,7 +339,6 @@ RegisterCommand('gangs_turf_delete', function(source, args)
     print('unknown claimed turf id (see gangs_turf_list)')
 end, true)
 
--- ── War lifecycle ───────────────────────────────────────────────────────────
 local function endWar(war, message)
     wars[war.id] = nil
     cooldowns[pairKey(war.attacker, war.defender)] = os.time() + Config.Turf.War.CooldownMinutes * 60
@@ -458,7 +431,6 @@ Callback.Register('turf:respondWar', function(src, payload)
     return { ok = true, data = Gangs.PayloadFor(src) }
 end)
 
--- Attacker withdraws a pending proposal (no cooldown).
 Callback.Register('turf:cancelWar', function(src, payload)
     if type(payload) ~= 'table' or type(payload.warId) ~= 'string' then
         return { ok = false, error = 'bad_request' }
@@ -478,7 +450,6 @@ Callback.Register('turf:cancelWar', function(src, payload)
     return { ok = true, data = Gangs.PayloadFor(src) }
 end)
 
--- Either side concedes an active war; the other side takes the win.
 Callback.Register('turf:surrenderWar', function(src, payload)
     if type(payload) ~= 'table' or type(payload.warId) ~= 'string' then
         return { ok = false, error = 'bad_request' }
@@ -498,10 +469,6 @@ Callback.Register('turf:surrenderWar', function(src, payload)
     return { ok = true, data = Gangs.PayloadFor(src) }
 end)
 
--- ── War kills ───────────────────────────────────────────────────────────────
--- Reported by the dying client (death and the killer ped replicate to the
--- victim; the server cannot see kill credit itself). Validated: both sides in
--- gangs, an active war between them, and the killer actually nearby.
 RegisterNetEvent('nexdev_gangs:server:warDeath', function(killerId)
     local src = source
     if type(killerId) ~= 'number' or killerId == src then return end
@@ -519,7 +486,6 @@ RegisterNetEvent('nexdev_gangs:server:warDeath', function(killerId)
 
     war.kills[killerGang] = (war.kills[killerGang] or 0) + 1
 
-    -- Dying inside a turf hands influence to the killer's gang.
     local ped = GetPlayerPed(src)
     local coords = (ped and ped ~= 0) and GetEntityCoords(ped) or nil
     if coords then
@@ -540,12 +506,10 @@ RegisterNetEvent('nexdev_gangs:server:warDeath', function(killerId)
     Util.Debug(('war kill: %d (%s) killed %d (%s)'):format(killerId, killerGang, src, victimGang))
 end)
 
--- ── Tick: presence, decay, proposal expiry, war end ─────────────────────────
 local function tick()
     local now = os.time()
     local cfg = Config.Turf
 
-    -- Wars first (collect, then mutate — endWar edits `wars`).
     local expired, finished = {}, {}
     for _, war in pairs(wars) do
         if war.state == 'proposed'
@@ -568,7 +532,6 @@ local function tick()
         endWar(war, warResultMessage(war))
     end
 
-    -- Who is standing where (server-side coords; the client is never asked).
     local present = {}
     for _, srcStr in ipairs(GetPlayers()) do
         local src = tonumber(srcStr)
@@ -623,8 +586,6 @@ local function tick()
     end
 
     if changed then save() end
-    -- Broadcast every tick regardless: cheap, and keeps every client's blips
-    -- in sync without join bookkeeping.
     broadcastMap()
 end
 
@@ -635,9 +596,7 @@ CreateThread(function()
     end
 end)
 
--- ── Gang removal (disband / last member leaves) ─────────────────────────────
 function Turfs.OnGangRemoved(gangId)
-    -- Their claimed turfs go with them (nobody could ever delete them after).
     local kept = {}
     for _, z in ipairs(customZones) do
         if z.createdBy == gangId then

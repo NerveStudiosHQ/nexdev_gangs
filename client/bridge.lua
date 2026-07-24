@@ -1,10 +1,7 @@
 Bridge = {}
 
--- Cached view of "who am I" for target canInteract checks; kept fresh by
--- panel.lua from server pushes.
 GangSelf = { inGang = false, perms = {} }
 
--- ── Framework detection ─────────────────────────────────────────────────────
 local framework = Config.Framework
 if framework == 'auto' then
     if GetResourceState('qbx_core') == 'started' then framework = 'qbx'
@@ -34,14 +31,10 @@ RegisterNetEvent('nexdev_gangs:client:notify', function(message, ntype)
     Bridge.Notify(message, ntype)
 end)
 
--- ── Third-eye integration (ox_target preferred, qb-target fallback) ─────────
 local target = nil
 if GetResourceState('ox_target') == 'started' then target = 'ox'
 elseif GetResourceState('qb-target') == 'started' then target = 'qb' end
 Bridge.Target = target
-
--- Normalized option shape used below:
---   { name, label, icon, distance, canInteract = fn(entity), onSelect = fn(entity) }
 
 local function toOx(options)
     local out = {}
@@ -71,7 +64,6 @@ local function toQb(options)
     return out
 end
 
---- Adds third-eye options to every other player.
 function Bridge.AddPlayerTargets(options)
     if target == 'ox' then
         exports.ox_target:addGlobalPlayer(toOx(options))
@@ -80,7 +72,6 @@ function Bridge.AddPlayerTargets(options)
     end
 end
 
---- Adds third-eye options to every vehicle (ox: restricted to the boot bone).
 function Bridge.AddVehicleTargets(options)
     if target == 'ox' then
         local ox = toOx(options)
