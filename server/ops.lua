@@ -203,12 +203,17 @@ Callback.Register('ops:missionStage', function(src, _)
         m.point = m.drop
         return { ok = true, next = missionClientPayload(m) }
     end
+    local boosted = nil
     if m.type == 'cartheft' then
         local ped = GetPlayerPed(src)
         local veh = ped and ped ~= 0 and GetVehiclePedIsIn(ped, false) or 0
         if veh == 0 then return { ok = false, error = 'mission_no_vehicle' } end
+        boosted = veh
     end
     completeMission(m)
+    if boosted and DoesEntityExist(boosted) then
+        DeleteEntity(boosted)
+    end
     return { ok = true, done = true }
 end)
 

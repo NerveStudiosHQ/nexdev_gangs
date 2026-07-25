@@ -184,6 +184,12 @@ Config.Interact = {
         HoldSeconds = 8,
     },
 
+    -- Pulling a player out of a trunk takes them hostage: the victim is held
+    -- from behind with the GTA hostage scene (anim@gangops@hostage@,
+    -- perp_idle / victim_idle). Let them go with the "Release" third-eye
+    -- option or /release, or stuff them straight back into a trunk.
+    TrunkPullHostage = true,
+
     -- Zipties: restrain a player where they stand. A ziptied player counts as
     -- restrained for carry/escort/trunk (state bag `nex_ziptied`), cannot use
     -- weapons or fight, and can only walk. Applying follows the same

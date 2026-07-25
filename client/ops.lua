@@ -1,5 +1,6 @@
 local mission = nil
 local missionBlip = nil
+local sending = false
 
 local function clearBlip()
     if missionBlip and DoesBlipExist(missionBlip) then RemoveBlip(missionBlip) end
@@ -18,13 +19,16 @@ local function setBlip(point)
     EndTextCommandSetBlipName(missionBlip)
 end
 
+local function help(text)
+    BeginTextCommandDisplayHelp('STRING')
+    AddTextComponentSubstringPlayerName(text)
+    EndTextCommandDisplayHelp(0, false, false, -1)
+end
+
 local function stagePrompt(m)
     if m.type == 'delivery' then
         return m.stage == 'pickup' and 'Hold ~INPUT_CONTEXT~ to grab the package'
             or 'Hold ~INPUT_CONTEXT~ to drop the package'
-    end
-    if m.type == 'cartheft' then
-        return 'Hold ~INPUT_CONTEXT~ to hand over the car'
     end
     return 'Hold ~INPUT_CONTEXT~ to shake down the store'
 end
@@ -32,6 +36,62 @@ end
 local function holdFor(m)
     if m.type == 'extortion' then return (m.holdSeconds or 10) * 1000 end
     return 3000
+end
+
+local function cinWait(ms)
+    local deadline = GetGameTimer() + ms
+    while GetGameTimer() < deadline do
+        DisableAllControlActions(0)
+        Wait(0)
+    end
+end
+
+local function applyStageResult(res)
+    if res and res.ok then
+        if res.done then
+            mission = nil
+            clearBlip()
+        elseif res.next then
+            mission = res.next
+            setBlip(res.next.point)
+        end
+    elseif res and res.error == 'mission_no_vehicle' then
+        Bridge.Notify('You need to be in a vehicle', 'error')
+    elseif res and res.error == 'mission_gone' then
+        mission = nil
+        clearBlip()
+    end
+end
+
+local function deliverVehicle(m, veh)
+    local point = m.point
+    FreezeEntityPosition(veh, true)
+
+    local camPos = GetOffsetFromEntityInWorldCoords(veh, -3.2, 4.5, 1.8)
+    local cam = CreateCam('DEFAULT_SCRIPTED_CAMERA', true)
+    SetCamCoord(cam, camPos.x, camPos.y, camPos.z)
+    PointCamAtEntity(cam, veh, 0.0, 0.0, 0.0, true)
+    SetCamActive(cam, true)
+    RenderScriptCams(true, true, 900, true, true)
+    cinWait(1600)
+
+    DoScreenFadeOut(500)
+    cinWait(550)
+
+    local res = Callback.Await('ops:missionStage')
+    local ped = PlayerPedId()
+    if res and res.ok then
+        SetEntityCoords(ped, point.x + 2.0, point.y + 1.0, point.z, false, false, false, false)
+    else
+        if DoesEntityExist(veh) then FreezeEntityPosition(veh, false) end
+    end
+
+    RenderScriptCams(false, false, 0, true, true)
+    DestroyCam(cam, false)
+    applyStageResult(res)
+    cinWait(300)
+    DoScreenFadeIn(600)
+    sending = false
 end
 
 RegisterNetEvent('nexdev_gangs:client:mission', function(data)
@@ -47,7 +107,6 @@ RegisterNetEvent('nexdev_gangs:client:mission', function(data)
 
     CreateThread(function()
         local holdMs = 0
-        local sending = false
         while mission do
             local m = mission
             local ped = PlayerPedId()
@@ -60,47 +119,35 @@ RegisterNetEvent('nexdev_gangs:client:mission', function(data)
                     2.0, 2.0, 1.0, 255, 255, 255, 120, false, false, 2, false, nil, nil, false)
             end
 
-            local canAct = dist2 < 36.0 and not sending
-            if canAct and m.type == 'cartheft' and not IsPedInAnyVehicle(ped, false) then
-                canAct = false
-                BeginTextCommandDisplayHelp('STRING')
-                AddTextComponentSubstringPlayerName('Bring a vehicle to the marker')
-                EndTextCommandDisplayHelp(0, false, false, -1)
-            end
-
-            if canAct then
-                BeginTextCommandDisplayHelp('STRING')
-                AddTextComponentSubstringPlayerName(stagePrompt(m))
-                EndTextCommandDisplayHelp(0, false, false, -1)
-                if IsControlPressed(0, 38) then
-                    holdMs = holdMs + GetFrameTime() * 1000
-                    local pct = math.min(1.0, holdMs / holdFor(m))
-                    DrawRect(0.5, 0.92, 0.16, 0.014, 20, 20, 20, 180)
-                    DrawRect(0.5 - 0.08 * (1.0 - pct), 0.92, 0.16 * pct, 0.014, 255, 255, 255, 220)
-                    if pct >= 1.0 then
+            if not sending and dist2 < 36.0 then
+                if m.type == 'cartheft' then
+                    local veh = GetVehiclePedIsIn(ped, false)
+                    if veh == 0 then
+                        help('Bring a vehicle to the marker')
                         holdMs = 0
+                    else
                         sending = true
-                        CreateThread(function()
-                            local res = Callback.Await('ops:missionStage')
-                            sending = false
-                            if res and res.ok then
-                                if res.done then
-                                    mission = nil
-                                    clearBlip()
-                                elseif res.next then
-                                    mission = res.next
-                                    setBlip(res.next.point)
-                                end
-                            elseif res and res.error == 'mission_no_vehicle' then
-                                Bridge.Notify('You need to be in a vehicle', 'error')
-                            elseif res and res.error == 'mission_gone' then
-                                mission = nil
-                                clearBlip()
-                            end
-                        end)
+                        CreateThread(function() deliverVehicle(m, veh) end)
                     end
                 else
-                    holdMs = 0
+                    help(stagePrompt(m))
+                    if IsControlPressed(0, 38) then
+                        holdMs = holdMs + GetFrameTime() * 1000
+                        local pct = math.min(1.0, holdMs / holdFor(m))
+                        DrawRect(0.5, 0.92, 0.16, 0.014, 20, 20, 20, 180)
+                        DrawRect(0.5 - 0.08 * (1.0 - pct), 0.92, 0.16 * pct, 0.014, 255, 255, 255, 220)
+                        if pct >= 1.0 then
+                            holdMs = 0
+                            sending = true
+                            CreateThread(function()
+                                local res = Callback.Await('ops:missionStage')
+                                applyStageResult(res)
+                                sending = false
+                            end)
+                        end
+                    else
+                        holdMs = 0
+                    end
                 end
             else
                 holdMs = 0
@@ -114,4 +161,6 @@ end)
 AddEventHandler('onResourceStop', function(res)
     if res ~= GetCurrentResourceName() then return end
     clearBlip()
+    if not IsScreenFadedIn() then DoScreenFadeIn(0) end
+    RenderScriptCams(false, false, 0, true, true)
 end)

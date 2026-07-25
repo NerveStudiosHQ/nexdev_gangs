@@ -128,6 +128,13 @@ Callback.Register('interact:trunkOut', function(src, payload)
 
     clearTrunkState(netId, victim)
     TriggerClientEvent('nexdev_gangs:client:trunk', victim, nil)
+    if Config.Interact.TrunkPullHostage and not isBusy(src) and not isBusy(victim) then
+        carriers[src] = { victim = victim, mode = 'hostage' }
+        heldBy[victim] = src
+        TriggerClientEvent('nexdev_gangs:client:held', victim, src, 'hostage')
+        Util.Debug(('hostage: %d -> %d'):format(src, victim))
+        return { ok = true, hostage = true }
+    end
     return { ok = true }
 end)
 

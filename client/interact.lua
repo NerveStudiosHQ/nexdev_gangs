@@ -90,12 +90,37 @@ function Interact.FindTrunkVehicle()
 end
 
 local CARRY_DICT, CARRY_ANIM = 'missfinale_c2mcs_1', 'fin_c2_mcs_1_camman'
+local HOSTAGE_DICT = 'anim@gangops@hostage@'
+local HOSTAGE_PERP, HOSTAGE_VICTIM = 'perp_idle', 'victim_idle'
 
 local function endCarrierLocal()
     if not Interact.carrying then return end
+    local mode = Interact.mode
     Interact.carrying = nil
     Interact.mode = nil
-    StopAnimTask(PlayerPedId(), CARRY_DICT, CARRY_ANIM, 4.0)
+    if mode == 'hostage' then
+        StopAnimTask(PlayerPedId(), HOSTAGE_DICT, HOSTAGE_PERP, 4.0)
+    else
+        StopAnimTask(PlayerPedId(), CARRY_DICT, CARRY_ANIM, 4.0)
+    end
+end
+
+local function carrierAnimLoop(mode, dict, anim)
+    if not loadAnim(dict) then return end
+    CreateThread(function()
+        local ped = PlayerPedId()
+        while Interact.carrying and Interact.mode == mode do
+            if not Interact.throwing and not IsEntityPlayingAnim(ped, dict, anim, 3) then
+                TaskPlayAnim(ped, dict, anim, 8.0, -8.0, -1, 49, 0, false, false, false)
+            end
+            if IsEntityDead(ped) then
+                Interact.Release()
+                break
+            end
+            Wait(250)
+            ped = PlayerPedId()
+        end
+    end)
 end
 
 RegisterNetEvent('nexdev_gangs:client:carryEnded', endCarrierLocal)
@@ -115,21 +140,8 @@ function Interact.StartHold(targetPed, mode)
     Interact.carrying = serverId
     Interact.mode = mode
 
-    if mode == 'carry' and loadAnim(CARRY_DICT) then
-        CreateThread(function()
-            local ped = PlayerPedId()
-            while Interact.carrying and Interact.mode == 'carry' do
-                if not Interact.throwing and not IsEntityPlayingAnim(ped, CARRY_DICT, CARRY_ANIM, 3) then
-                    TaskPlayAnim(ped, CARRY_DICT, CARRY_ANIM, 8.0, -8.0, -1, 49, 0, false, false, false)
-                end
-                if IsEntityDead(ped) then
-                    Interact.Release()
-                    break
-                end
-                Wait(250)
-                ped = PlayerPedId()
-            end
-        end)
+    if mode == 'carry' then
+        carrierAnimLoop('carry', CARRY_DICT, CARRY_ANIM)
     end
 end
 
@@ -340,10 +352,17 @@ function Interact.PutInTrunk(targetPed, veh)
 end
 
 function Interact.FreeFromTrunk(veh)
-    if not Entity(veh).state.trunkOccupant then return end
+    local occupant = Entity(veh).state.trunkOccupant
+    if not occupant then return end
     local res = Callback.Await('interact:trunkOut', { netId = NetworkGetNetworkIdFromEntity(veh) })
     if not res or not res.ok then
         Bridge.Notify('Nobody is in that trunk', 'error')
+        return
+    end
+    if res.hostage then
+        Interact.carrying = occupant
+        Interact.mode = 'hostage'
+        carrierAnimLoop('hostage', HOSTAGE_DICT, HOSTAGE_PERP)
     end
 end
 
@@ -369,25 +388,33 @@ RegisterNetEvent('nexdev_gangs:client:held', function(carrierId, mode)
         end
 
         local ped = PlayerPedId()
-        local dict, anim
+        local dict, anim, flag
         if mode == 'carry' then
-            dict, anim = 'nm', 'firemans_carry'
+            dict, anim, flag = 'nm', 'firemans_carry', 33
             AttachEntityToEntity(ped, carrierPed, 0, 0.27, 0.15, 0.63, 0.5, 0.5, 0.0,
                 false, false, false, false, 2, false)
+        elseif mode == 'hostage' then
+            dict, anim, flag = HOSTAGE_DICT, HOSTAGE_VICTIM, 49
+            local deadline = GetGameTimer() + 2000
+            while Interact.trunkNetId and GetGameTimer() < deadline do Wait(0) end
+            Wait(200)
+            ped = PlayerPedId()
+            AttachEntityToEntity(ped, carrierPed, 0, -0.24, 0.11, 0.0, 0.5, 0.5, 0.0,
+                false, false, false, false, 2, false)
         else
-            dict, anim = 'mp_arresting', 'idle'
+            dict, anim, flag = 'mp_arresting', 'idle', 49
             AttachEntityToEntity(ped, carrierPed, 11816, 0.54, 0.54, 0.0, 0.0, 0.0, 0.0,
                 false, false, false, false, 2, true)
         end
         if loadAnim(dict) then
-            TaskPlayAnim(ped, dict, anim, 8.0, -8.0, -1, mode == 'carry' and 33 or 49, 0, false, false, false)
+            TaskPlayAnim(ped, dict, anim, 8.0, -8.0, -1, flag, 0, false, false, false)
         end
 
         while Interact.heldBy == carrierId do
             disableControls()
             ped = PlayerPedId()
             if not IsEntityPlayingAnim(ped, dict, anim, 3) and loadAnim(dict) then
-                TaskPlayAnim(ped, dict, anim, 8.0, -8.0, -1, mode == 'carry' and 33 or 49, 0, false, false, false)
+                TaskPlayAnim(ped, dict, anim, 8.0, -8.0, -1, flag, 0, false, false, false)
             end
             Wait(0)
         end

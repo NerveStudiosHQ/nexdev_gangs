@@ -24,20 +24,38 @@ local function tabletOn()
     end
     if not HasAnimDictLoaded(TABLET_DICT) or not HasModelLoaded(model) then return end
 
-    local pos = GetEntityCoords(ped)
-    tabletObj = CreateObject(model, pos.x, pos.y, pos.z + 0.2, true, true, false)
-    if not tabletObj or tabletObj == 0 or not DoesEntityExist(tabletObj) then
-        if Config.Debug then print('[nexdev_gangs] tablet prop failed to create') end
-        tabletObj = nil
-        return
+    local function spawnTablet(networked)
+        local p = GetEntityCoords(PlayerPedId())
+        local obj = CreateObject(model, p.x, p.y, p.z + 0.2, networked, networked, false)
+        if not obj or obj == 0 or not DoesEntityExist(obj) then return nil end
+        SetEntityVisible(obj, true, false)
+        SetEntityCollision(obj, false, false)
+        AttachEntityToEntity(obj, PlayerPedId(), GetPedBoneIndex(PlayerPedId(), 60309),
+            0.03, 0.002, -0.0, 10.0, 160.0, 0.0, true, false, false, false, 2, true)
+        return obj
     end
-    AttachEntityToEntity(tabletObj, ped, GetPedBoneIndex(ped, 60309),
-        0.03, 0.002, -0.0, 10.0, 160.0, 0.0, true, false, false, false, 2, true)
-    SetModelAsNoLongerNeeded(model)
+
+    tabletObj = spawnTablet(true)
     TaskPlayAnim(ped, TABLET_DICT, TABLET_ANIM, 3.0, 3.0, -1, 49, 0, false, false, false)
     if Config.Debug then
-        print(('[nexdev_gangs] tablet prop %d attached'):format(tabletObj))
+        print(('[nexdev_gangs] tablet prop: %s (networked)'):format(tostring(tabletObj)))
     end
+
+    SetTimeout(600, function()
+        if not Panel.open then
+            SetModelAsNoLongerNeeded(model)
+            return
+        end
+        if not tabletObj or not DoesEntityExist(tabletObj)
+            or not IsEntityAttachedToEntity(tabletObj, PlayerPedId()) then
+            if tabletObj and DoesEntityExist(tabletObj) then DeleteEntity(tabletObj) end
+            tabletObj = spawnTablet(false)
+            if Config.Debug then
+                print(('[nexdev_gangs] tablet prop fallback: %s (local)'):format(tostring(tabletObj)))
+            end
+        end
+        SetModelAsNoLongerNeeded(model)
+    end)
 end
 
 local function tabletOff()
