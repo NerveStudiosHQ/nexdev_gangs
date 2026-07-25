@@ -92,6 +92,8 @@ end
 local CARRY_DICT, CARRY_ANIM = 'missfinale_c2mcs_1', 'fin_c2_mcs_1_camman'
 local HOSTAGE_DICT = 'anim@gangops@hostage@'
 local HOSTAGE_PERP, HOSTAGE_VICTIM = 'perp_idle', 'victim_idle'
+local HOSTAGE_PERP_END = { kill = 'perp_fail', free = 'perp_success' }
+local HOSTAGE_VICTIM_END = { kill = 'victim_fail', free = 'victim_success' }
 
 local function endCarrierLocal()
     if not Interact.carrying then return end
@@ -147,6 +149,10 @@ end
 
 function Interact.Release()
     if not Interact.carrying then return end
+    if Interact.mode == 'hostage' then
+        Interact.HostageEnd(false)
+        return
+    end
     Callback.Await('interact:stop')
     endCarrierLocal()
 end
@@ -363,6 +369,34 @@ function Interact.FreeFromTrunk(veh)
         Interact.carrying = occupant
         Interact.mode = 'hostage'
         carrierAnimLoop('hostage', HOSTAGE_DICT, HOSTAGE_PERP)
+        local keys = Config.Interact.Hostage
+        if keys and keys.KillEnabled then
+            Bridge.Notify(('Hostage taken — [%s] let go, [%s] execute'):format(keys.ReleaseKey, keys.KillKey), 'success')
+        elseif keys then
+            Bridge.Notify(('Hostage taken — [%s] to let go'):format(keys.ReleaseKey), 'success')
+        end
+    end
+end
+
+function Interact.HostageEnd(kill)
+    if Interact.mode ~= 'hostage' or Interact.throwing then return end
+    local victimId = Interact.carrying
+    local res = Callback.Await('interact:hostageEnd', { kill = kill })
+    if not res or not res.ok then return end
+    endCarrierLocal()
+    if not loadAnim(HOSTAGE_DICT) then return end
+    local anim = HOSTAGE_PERP_END[kill and 'kill' or 'free']
+    local ped = PlayerPedId()
+    TaskPlayAnim(ped, HOSTAGE_DICT, anim, 8.0, -8.0, -1, 0, 0, false, false, false)
+    if kill then
+        Wait(700)
+        ped = PlayerPedId()
+        local victimPed = victimId and pedFromServerId(victimId, 200)
+        local from = GetPedBoneCoords(ped, 57005, 0.0, 0.0, 0.0)
+        local to = victimPed and GetPedBoneCoords(victimPed, 31086, 0.0, 0.0, 0.0)
+            or GetOffsetFromEntityInWorldCoords(ped, 0.0, 1.0, 0.4)
+        ShootSingleBulletBetweenCoords(from.x, from.y, from.z, to.x, to.y, to.z,
+            0, true, `WEAPON_PISTOL`, ped, true, false, 1000.0)
     end
 end
 
@@ -374,11 +408,13 @@ end
 
 RegisterNetEvent('nexdev_gangs:client:held', function(carrierId, mode)
     if not carrierId then
+        Interact.heldEnd = mode
         Interact.heldBy = nil
         return
     end
     if Interact.heldBy then return end
     Interact.heldBy = carrierId
+    Interact.heldEnd = nil
 
     CreateThread(function()
         local carrierPed = pedFromServerId(carrierId)
@@ -419,6 +455,20 @@ RegisterNetEvent('nexdev_gangs:client:held', function(carrierId, mode)
             Wait(0)
         end
         endHeldVisuals()
+
+        local endStyle = Interact.heldEnd
+        Interact.heldEnd = nil
+        local endAnim = mode == 'hostage' and HOSTAGE_VICTIM_END[endStyle]
+        if endAnim and loadAnim(HOSTAGE_DICT) then
+            ped = PlayerPedId()
+            if endStyle == 'kill' then
+                TaskPlayAnim(ped, HOSTAGE_DICT, endAnim, 8.0, -8.0, -1, 2, 0, false, false, false)
+                Wait(math.max(math.floor(GetAnimDuration(HOSTAGE_DICT, endAnim) * 1000) - 200, 500))
+                SetEntityHealth(PlayerPedId(), 0)
+            else
+                TaskPlayAnim(ped, HOSTAGE_DICT, endAnim, 8.0, -8.0, -1, 0, 0, false, false, false)
+            end
+        end
     end)
 end)
 
@@ -746,3 +796,19 @@ end)
 RegisterCommand('release', function()
     Interact.Release()
 end, false)
+
+RegisterCommand('executehostage', function()
+    local keys = Config.Interact.Hostage
+    if keys and keys.KillEnabled then
+        Interact.HostageEnd(true)
+    end
+end, false)
+
+CreateThread(function()
+    local keys = Config.Interact.Hostage
+    if not keys then return end
+    RegisterKeyMapping('release', 'Gangs: let go of held player', 'keyboard', keys.ReleaseKey or '')
+    if keys.KillEnabled then
+        RegisterKeyMapping('executehostage', 'Gangs: execute your hostage', 'keyboard', keys.KillKey or '')
+    end
+end)

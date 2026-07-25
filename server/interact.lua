@@ -22,12 +22,12 @@ local function gangAllowed(src)
     return Gangs.GangIdOf(src) ~= nil
 end
 
-local function releaseHeld(carrier)
+local function releaseHeld(carrier, endStyle)
     local hold = carriers[carrier]
     if not hold then return end
     carriers[carrier] = nil
     heldBy[hold.victim] = nil
-    TriggerClientEvent('nexdev_gangs:client:held', hold.victim, nil)
+    TriggerClientEvent('nexdev_gangs:client:held', hold.victim, nil, endStyle)
     TriggerClientEvent('nexdev_gangs:client:carryEnded', carrier)
 end
 
@@ -135,6 +135,18 @@ Callback.Register('interact:trunkOut', function(src, payload)
         Util.Debug(('hostage: %d -> %d'):format(src, victim))
         return { ok = true, hostage = true }
     end
+    return { ok = true }
+end)
+
+Callback.Register('interact:hostageEnd', function(src, payload)
+    local hold = carriers[src]
+    if not hold or hold.mode ~= 'hostage' then return { ok = false } end
+    if not Util.RateLimit(src, 'interact', 500) then return { ok = false, error = 'slow_down' } end
+    local kill = type(payload) == 'table' and payload.kill == true
+    local cfg = Config.Interact.Hostage
+    if kill and not (cfg and cfg.KillEnabled) then return { ok = false } end
+    releaseHeld(src, kill and 'kill' or 'free')
+    Util.Debug(('hostage %s: %d -> %d'):format(kill and 'kill' or 'free', src, hold.victim))
     return { ok = true }
 end)
 

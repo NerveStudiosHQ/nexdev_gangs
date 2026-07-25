@@ -186,9 +186,22 @@ Config.Interact = {
 
     -- Pulling a player out of a trunk takes them hostage: the victim is held
     -- from behind with the GTA hostage scene (anim@gangops@hostage@,
-    -- perp_idle / victim_idle). Let them go with the "Release" third-eye
-    -- option or /release, or stuff them straight back into a trunk.
+    -- perp_idle / victim_idle). Let them go with the keybind below, the
+    -- "Release" third-eye option or /release, or stuff them straight back
+    -- into a trunk.
     TrunkPullHostage = true,
+
+    -- Keybinds while holding a hostage (each player can rebind them in GTA
+    -- settings > Key Bindings > FiveM; '' = no default key). Release shoves
+    -- them free, Kill executes them — both play the matching halves of the
+    -- gangops hostage scene. KillEnabled = false disables executions and the
+    -- kill keybind entirely. The release key also drops carried / escorted
+    -- players.
+    Hostage = {
+        ReleaseKey  = 'G',
+        KillKey     = 'H',
+        KillEnabled = true,
+    },
 
     -- Zipties: restrain a player where they stand. A ziptied player counts as
     -- restrained for carry/escort/trunk (state bag `nex_ziptied`), cannot use
