@@ -1,9 +1,15 @@
-// Mantine-inspired dark primitives, shared style with nexdev_rentals.
-// Strictly black and white: Mantine's dark gray scale with white as the
-// only accent.
-//   #1a1b1e body · #141517 dark.8 · #25262b dark.6 (surfaces/inputs)
-//   #2c2e33 dark.5 (dividers/hover) · #373a40 dark.4 (borders)
-//   #c1c2c5 text · #909296 dimmed · #ffffff accent
+import { useEffect, useRef, useState } from 'react'
+
+// Shared primitives. Every colour, radius and typeface comes from the theme
+// tokens in ../themes.js, so the same components render as Blacksite, Syndicate
+// or Burner depending on Config.Tablet.Theme. Never hardcode a colour here.
+//
+//   --nex-bg / --nex-bg-alt      page and raised backgrounds
+//   --nex-surface / --surface-2  cards, inputs, hover states
+//   --nex-border[-strong]        dividers and outlines
+//   --nex-text[-strong|-dim|-faint]
+//   --nex-accent / --nex-accent-ink   accent fill and text on top of it
+//   --nex-radius[-lg]            corner rounding (2px burner … 22px syndicate)
 
 export function Icon({ name, className = 'w-4 h-4', strokeWidth = 2 }) {
   const paths = {
@@ -119,6 +125,7 @@ export function Icon({ name, className = 'w-4 h-4', strokeWidth = 2 }) {
       </>
     ),
     star: <path d="m12 3 2.7 5.8 6.3.8-4.6 4.3 1.2 6.1L12 17l-5.6 3 1.2-6.1L3 9.6l6.3-.8z" />,
+    chevron: <path d="m6 9 6 6 6-6" />,
   }
   return (
     <svg
@@ -135,12 +142,19 @@ export function Icon({ name, className = 'w-4 h-4', strokeWidth = 2 }) {
   )
 }
 
-/** Mantine filled button (white). */
+// Control heights come off one scale so buttons, inputs and selects line up on
+// the same baseline wherever they sit next to each other.
+const H = { sm: 'h-8 px-3.5 text-[13px]', md: 'h-9 px-4 text-[13px]' }
+
+// Kept at the top so the primitives below can share it.
+export const CONTROL_H = H
+
+/** Filled button in the theme accent. Layered, and it lifts on hover. */
 export function PrimaryButton({ children, onClick, small, disabled, className = '' }) {
   return (
     <div
       onClick={disabled ? undefined : onClick}
-      className={`${small ? 'h-8 px-3.5 text-[13px]' : 'h-9 px-[18px] text-[14px]'} inline-flex items-center justify-center gap-2 bg-white text-black rounded-[8px] font-semibold cursor-pointer whitespace-nowrap hover:bg-white/[0.85] transition-colors ${
+      className={`nex-accent-fill ${small ? H.sm : H.md} inline-flex items-center justify-center gap-2 text-[var(--nex-accent-ink)] rounded-[var(--nex-radius)] font-semibold cursor-pointer whitespace-nowrap select-none transition-shadow duration-150 ${
         disabled ? 'opacity-40 pointer-events-none' : ''
       } ${className}`}
     >
@@ -149,15 +163,15 @@ export function PrimaryButton({ children, onClick, small, disabled, className = 
   )
 }
 
-/** Mantine default variant (dark surface + border); muted = subtle variant. */
+/** Default variant (layered surface); muted = borderless subtle variant. */
 export function OutlineButton({ children, onClick, muted, small, disabled, className = '' }) {
   return (
     <div
       onClick={disabled ? undefined : onClick}
-      className={`${small ? 'h-8 px-3.5 text-[13px]' : 'h-9 px-[18px] text-[14px]'} inline-flex items-center justify-center gap-2 rounded-[8px] font-medium cursor-pointer whitespace-nowrap transition-colors ${
+      className={`${small ? H.sm : H.md} inline-flex items-center justify-center gap-2 rounded-[var(--nex-radius)] font-medium cursor-pointer whitespace-nowrap select-none ${
         muted
-          ? 'text-[#909296] hover:bg-[#25262b] hover:text-[#c1c2c5]'
-          : 'bg-[#25262b] border border-[#373a40] text-[#c1c2c5] hover:bg-[#2c2e33] hover:text-white'
+          ? 'text-[var(--nex-text-dim)] hover:bg-[var(--nex-surface)] hover:text-[var(--nex-text)] transition-colors'
+          : 'nex-surface nex-raise border border-[var(--nex-border)] text-[var(--nex-text)] hover:text-[var(--nex-text-strong)]'
       } ${disabled ? 'opacity-40 pointer-events-none' : ''} ${className}`}
     >
       {children}
@@ -165,16 +179,146 @@ export function OutlineButton({ children, onClick, muted, small, disabled, class
   )
 }
 
-/** Paper: bordered dark surface. */
-export function Card({ children, className = '' }) {
+/**
+ * Bordered surface. Frosted under syndicate, machined under blacksite, flat
+ * with phosphor bleed under burner — all from the same tokens.
+ * `raised` adds the hover lift for cards that are clickable.
+ */
+export function Card({ children, raised, className = '' }) {
   return (
-    <div className={`rounded-[8px] border border-[#373a40] bg-[#25262b] ${className}`}>
+    <div
+      className={`nex-glass nex-surface ${raised ? 'nex-raise' : ''} rounded-[var(--nex-radius)] border border-[var(--nex-border)] ${className}`}
+    >
       {children}
     </div>
   )
 }
 
-/** Mantine dark text input. */
+/**
+ * Themed dropdown. Replaces `<select>`, which renders its popup with the
+ * operating system's own chrome — unstyleable, and jarringly wrong against any
+ * of the skins.
+ *
+ * The list is absolutely positioned rather than portalled, so it flips above the
+ * trigger when there is no room below and caps its own height with internal
+ * scrolling. That keeps it from being clipped by the scrolling panes it sits in
+ * without needing to escape the transformed tablet subtree.
+ *
+ * @param options [{ value, label, hint, disabled }]
+ */
+export function Select({ value, onChange, options = [], placeholder = '—', className = '' }) {
+  const [open, setOpen] = useState(false)
+  const [up, setUp] = useState(false)
+  const wrapRef = useRef(null)
+  const current = options.find((o) => String(o.value) === String(value))
+
+  // Close on outside click or Escape, matching how the rest of the panel's
+  // dismissable UI behaves.
+  useEffect(() => {
+    if (!open) return
+    const onDown = (e) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target)) setOpen(false)
+    }
+    const onKey = (e) => {
+      if (e.key === 'Escape') {
+        e.stopPropagation()
+        setOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', onDown)
+    document.addEventListener('keydown', onKey, true)
+    return () => {
+      document.removeEventListener('mousedown', onDown)
+      document.removeEventListener('keydown', onKey, true)
+    }
+  }, [open])
+
+  const toggle = () => {
+    const el = wrapRef.current
+    if (el) {
+      // Open upward when the list would run past the bottom of the screen.
+      const r = el.getBoundingClientRect()
+      setUp(window.innerHeight - r.bottom < 220 && r.top > 220)
+    }
+    setOpen((v) => !v)
+  }
+
+  return (
+    <div ref={wrapRef} className={`relative ${className}`}>
+      <div
+        onClick={toggle}
+        className={`nex-surface nex-raise ${H.md} flex w-full cursor-pointer select-none items-center justify-between gap-2 rounded-[var(--nex-radius)] border ${
+          open ? 'border-[var(--nex-accent)]' : 'border-[var(--nex-border)]'
+        }`}
+      >
+        <span
+          className="truncate"
+          style={{ color: current ? 'var(--nex-text-strong)' : 'var(--nex-text-faint)' }}
+        >
+          {current ? current.label : placeholder}
+        </span>
+        <Icon
+          name="chevron"
+          className={`w-4 h-4 flex-shrink-0 transition-transform duration-150 ${open ? 'rotate-180' : ''}`}
+          strokeWidth={1.9}
+        />
+      </div>
+
+      {open && (
+        <div
+          className="nex-glass nex-fade-in absolute left-0 right-0 z-40 overflow-y-auto rounded-[var(--nex-radius)] border border-[var(--nex-border)] py-1"
+          style={{
+            [up ? 'bottom' : 'top']: 'calc(100% + 6px)',
+            maxHeight: '220px',
+            // --nex-popover, not --nex-surface: the card surfaces are
+            // translucent on the glass skin, and a menu has to occlude what it
+            // covers or the form behind it reads straight through.
+            backgroundColor: 'var(--nex-popover)',
+            backgroundImage: 'var(--nex-sheen)',
+            boxShadow: 'var(--nex-edge), var(--nex-shadow-lift)',
+          }}
+        >
+          {options.length === 0 && (
+            <div className="px-3 py-2 text-[13px]" style={{ color: 'var(--nex-text-faint)' }}>
+              {placeholder}
+            </div>
+          )}
+          {options.map((o) => {
+            const active = String(o.value) === String(value)
+            return (
+              <div
+                key={o.value}
+                onClick={() => {
+                  if (o.disabled) return
+                  onChange(o.value)
+                  setOpen(false)
+                }}
+                className={`flex items-center justify-between gap-3 px-3 h-9 text-[13px] ${
+                  o.disabled
+                    ? 'opacity-40 cursor-not-allowed'
+                    : 'cursor-pointer hover:bg-[var(--nex-surface-2)]'
+                }`}
+                style={{ color: active ? 'var(--nex-accent)' : 'var(--nex-text)' }}
+              >
+                <span className="truncate">{o.label}</span>
+                {o.hint && (
+                  <span className="text-[11px] flex-shrink-0" style={{ color: 'var(--nex-text-faint)' }}>
+                    {o.hint}
+                  </span>
+                )}
+                {active && !o.hint && (
+                  <Icon name="check" className="w-4 h-4 flex-shrink-0" strokeWidth={2} />
+                )}
+              </div>
+            )
+          })}
+        </div>
+      )}
+    </div>
+  )
+}
+
+/** Single-line text input. Recessed, so it reads as something you type into. */
 export function TextInput({ value, onChange, placeholder, maxLength, className = '' }) {
   return (
     <input
@@ -183,7 +327,7 @@ export function TextInput({ value, onChange, placeholder, maxLength, className =
       maxLength={maxLength}
       placeholder={placeholder}
       onChange={(e) => onChange(e.target.value)}
-      className={`h-9 w-full rounded-[8px] border border-[#373a40] bg-[#25262b] px-3 text-[14px] text-white placeholder-[#5c5f66] outline-none focus:border-[#909296] transition-colors ${className}`}
+      className={`nex-sunken ${H.md} w-full rounded-[var(--nex-radius)] border border-[var(--nex-border)] text-[var(--nex-text-strong)] placeholder-[var(--nex-text-faint)] outline-none focus:border-[var(--nex-accent)] transition-colors ${className}`}
     />
   )
 }
