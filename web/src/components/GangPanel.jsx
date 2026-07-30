@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Icon, Card, PrimaryButton, OutlineButton, TextInput } from './controls.jsx'
+import { useConfirm } from './confirm.jsx'
 import mapImg from '../assets/map.jpg'
 
 /* Empty Lua tables can cross the NUI boundary as {} instead of [] — never
@@ -49,37 +50,34 @@ function initials(name) {
     .toUpperCase()
 }
 
-/* Two-step destructive actions: first click arms, second confirms, and the
-   armed state decays after a few seconds. */
-function useArm(ms = 3000) {
-  const [armed, setArmed] = useState(null)
-  const timer = useRef(null)
-  useEffect(() => () => clearTimeout(timer.current), [])
-  const arm = (key) => {
-    setArmed(key)
-    clearTimeout(timer.current)
-    timer.current = setTimeout(() => setArmed(null), ms)
-  }
-  const clear = () => {
-    clearTimeout(timer.current)
-    setArmed(null)
-  }
-  return [armed, arm, clear]
-}
-
-/* Mantine NavLink: flat row, raised neutral background when active. */
+/* Sidebar row: flat, raised neutral background when active. */
 function TabItem({ icon, label, count, active, onClick }) {
   return (
     <div
       onClick={onClick}
-      className={`flex items-center gap-3 h-10 px-3 rounded-[8px] cursor-pointer transition-colors ${
-        active ? 'bg-[#2c2e33] text-white' : 'text-[#909296] hover:bg-[#25262b] hover:text-[#c1c2c5]'
+      className={`relative flex items-center gap-3 h-10 px-3 rounded-[var(--nex-radius)] cursor-pointer select-none ${
+        active
+          ? 'nex-surface-flat text-[var(--nex-text-strong)]'
+          : 'text-[var(--nex-text-dim)] hover:bg-[var(--nex-surface)] hover:text-[var(--nex-text)] transition-colors'
       }`}
     >
-      <Icon name={icon} className="w-[18px] h-[18px] flex-shrink-0" strokeWidth={1.75} />
-      <span className="text-[14px] font-medium flex-1 truncate">{label}</span>
+      {/* Accent rail on the active item — anchors the eye to the left edge
+          instead of relying on a fill alone. */}
+      {active && (
+        <span
+          className="absolute left-0 top-1/2 h-[18px] w-[2px] rounded-full"
+          style={{ marginTop: '-9px', background: 'var(--nex-accent)' }}
+        />
+      )}
+      <Icon
+        name={icon}
+        className="w-[18px] h-[18px] flex-shrink-0"
+        strokeWidth={1.75}
+        style={active ? { color: 'var(--nex-accent)' } : undefined}
+      />
+      <span className="text-[13px] font-medium flex-1 truncate">{label}</span>
       {count !== undefined && (
-        <span className={`text-[12px] tabular-nums ${active ? 'text-[#909296]' : 'text-[#5c5f66]'}`}>{count}</span>
+        <span className={`text-[12px] tabular-nums ${active ? 'text-[var(--nex-text-dim)]' : 'text-[var(--nex-text-faint)]'}`}>{count}</span>
       )}
     </div>
   )
@@ -88,29 +86,29 @@ function TabItem({ icon, label, count, active, onClick }) {
 function Stat({ icon, label, value }) {
   return (
     <Card className="p-4 flex items-center gap-3">
-      <div className="flex h-9 w-9 items-center justify-center rounded-[8px] bg-[#141517] border border-[#2c2e33] text-[#c1c2c5] flex-shrink-0">
+      {/* Icon well is recessed against the raised card — two depths reading
+          against each other rather than one flat block. */}
+      <div className="nex-sunken flex h-9 w-9 items-center justify-center rounded-[var(--nex-radius)] border border-[var(--nex-border)] text-[var(--nex-text-dim)] flex-shrink-0">
         <Icon name={icon} className="w-[18px] h-[18px]" strokeWidth={1.75} />
       </div>
-      <div className="flex flex-col min-w-0 leading-tight">
-        <span className="text-[12px] text-[#909296]">{label}</span>
-        <span className="text-[15px] font-semibold text-white truncate">{value}</span>
+      <div className="flex flex-col min-w-0 leading-tight gap-0.5">
+        <span className="text-[12px] text-[var(--nex-text-dim)]">{label}</span>
+        <span className="text-[15px] font-semibold text-[var(--nex-text-strong)] truncate tabular-nums">{value}</span>
       </div>
     </Card>
   )
 }
 
 /* Small square icon action used in member rows. */
-function IconAction({ icon, title, danger, armed, disabled, onClick }) {
+function IconAction({ icon, title, danger, disabled, onClick }) {
   return (
     <div
       title={title}
       onClick={disabled ? undefined : onClick}
-      className={`flex h-8 w-8 items-center justify-center rounded-[8px] border cursor-pointer transition-colors flex-shrink-0 ${
-        armed
-          ? 'bg-white border-white text-black'
-          : danger
-            ? 'bg-[#25262b] border-[#373a40] text-[#909296] hover:text-white hover:border-[#909296]'
-            : 'bg-[#25262b] border-[#373a40] text-[#c1c2c5] hover:bg-[#2c2e33] hover:text-white'
+      className={`nex-surface nex-raise flex h-8 w-8 items-center justify-center rounded-[var(--nex-radius)] border cursor-pointer flex-shrink-0 select-none ${
+        danger
+          ? 'border-[var(--nex-border)] text-[var(--nex-text-dim)] hover:text-[var(--nex-danger)] hover:border-[var(--nex-danger)]'
+          : 'border-[var(--nex-border)] text-[var(--nex-text)] hover:text-[var(--nex-text-strong)]'
       } ${disabled ? 'opacity-40 pointer-events-none' : ''}`}
     >
       <Icon name={icon} className="w-4 h-4" strokeWidth={1.75} />
@@ -120,24 +118,24 @@ function IconAction({ icon, title, danger, armed, disabled, onClick }) {
 
 function DashboardTab({ gang, t, currency }) {
   const repPct = gang.nextLevelRep ? Math.min(100, (gang.rep / gang.nextLevelRep) * 100) : 100
-  const col = gang.color ? `rgb(${gang.color.r},${gang.color.g},${gang.color.b})` : '#ffffff'
+  const col = gang.color ? `rgb(${gang.color.r},${gang.color.g},${gang.color.b})` : 'var(--nex-accent)'
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex min-h-full flex-col gap-4">
       <Card className="p-4 flex items-center gap-4">
         <div
-          className="flex h-14 w-14 items-center justify-center rounded-[10px] text-[15px] font-bold text-black flex-shrink-0"
+          className="flex h-14 w-14 items-center justify-center rounded-[var(--nex-radius-lg)] text-[15px] font-bold text-[var(--nex-accent-ink)] flex-shrink-0"
           style={{ background: col }}
         >
           {gang.tag}
         </div>
         <div className="flex flex-col min-w-0 flex-1 leading-tight gap-1.5">
-          <span className="text-[16px] font-bold text-white truncate">{gang.name}</span>
-          <span className="text-[12px] text-[#909296]">
+          <span className="text-[16px] font-bold text-[var(--nex-text-strong)] truncate">{gang.name}</span>
+          <span className="text-[12px] text-[var(--nex-text-dim)]">
             {gang.levelName} · {gang.rep} rep
             {gang.nextLevelRep ? ` · ${t('dashboard.next_level')} ${gang.nextLevelRep}` : ''}
           </span>
-          <div className="h-1.5 rounded-full bg-[#141517] overflow-hidden">
-            <div className="h-full rounded-full bg-white" style={{ width: `${repPct}%` }} />
+          <div className="h-1.5 rounded-full bg-[var(--nex-bg)] overflow-hidden">
+            <div className="h-full rounded-full bg-[var(--nex-accent)]" style={{ width: `${repPct}%` }} />
           </div>
         </div>
       </Card>
@@ -151,20 +149,21 @@ function DashboardTab({ gang, t, currency }) {
         <Stat icon="star" label={t('dashboard.rep')} value={gang.rep} />
       </div>
 
-      <div className="flex flex-col gap-1.5">
-        <span className="px-1 text-[11px] font-medium text-[#909296] uppercase tracking-wide">
+      {/* Fills whatever height is left below the stat grid. */}
+      <div className="flex min-h-0 flex-1 flex-col gap-1.5">
+        <span className="px-1 text-[12px] font-medium text-[var(--nex-text-dim)]">
           {t('dashboard.activity')}
         </span>
         {arr(gang.log).length === 0 && (
-          <p className="px-1 text-[12px] text-[#909296]">{t('dashboard.no_activity')}</p>
+          <p className="px-1 text-[12px] text-[var(--nex-text-dim)]">{t('dashboard.no_activity')}</p>
         )}
-        {arr(gang.log).slice(0, 8).map((l, i) => (
+        {arr(gang.log).slice(0, 14).map((l, i) => (
           <Card key={i} className="px-3 py-2 flex items-center gap-2.5">
-            <span className="text-[10px] font-semibold uppercase tracking-wide text-[#5c5f66] w-16 flex-shrink-0">
+            <span className="nex-surface-flat rounded-[var(--nex-radius)] border border-[var(--nex-border)] px-2 py-0.5 text-[11px] font-medium capitalize text-[var(--nex-text-dim)] w-[86px] text-center flex-shrink-0">
               {l.kind}
             </span>
-            <span className="text-[12px] text-[#c1c2c5] flex-1 truncate">{l.text}</span>
-            <span className="text-[11px] text-[#5c5f66] tabular-nums flex-shrink-0">{timeAgo(l.t)}</span>
+            <span className="text-[12px] text-[var(--nex-text)] flex-1 truncate">{l.text}</span>
+            <span className="text-[11px] text-[var(--nex-text-faint)] tabular-nums flex-shrink-0">{timeAgo(l.t)}</span>
           </Card>
         ))}
       </div>
@@ -172,7 +171,8 @@ function DashboardTab({ gang, t, currency }) {
   )
 }
 
-function MemberDetail({ gang, m, t, busy, act, armed, arm }) {
+function MemberDetail({ gang, m, t, busy, act }) {
+  const confirm = useConfirm()
   const [callsign, setCallsign] = useState(m.callsign || '')
   const [note, setNote] = useState('')
   const [strike, setStrike] = useState('')
@@ -180,29 +180,29 @@ function MemberDetail({ gang, m, t, busy, act, armed, arm }) {
   const canManageOthers = gang.myPerms.manage && !m.self && m.rank < gang.myRank
   const clearKey = `strikes:${m.key}`
   return (
-    <div className="flex flex-col gap-3 border-t border-[#373a40] pt-2.5">
+    <div className="flex flex-col gap-3 border-t border-[var(--nex-border)] pt-2.5">
       <div className="grid grid-cols-3 gap-3">
         <div className="flex flex-col leading-tight">
-          <span className="text-[11px] text-[#909296]">{t('members.joined')}</span>
-          <span className="text-[13px] font-medium text-white">
+          <span className="text-[11px] text-[var(--nex-text-dim)]">{t('members.joined')}</span>
+          <span className="text-[13px] font-medium text-[var(--nex-text-strong)]">
             {new Date((m.joined || 0) * 1000).toLocaleDateString()}
           </span>
         </div>
         <div className="flex flex-col leading-tight">
-          <span className="text-[11px] text-[#909296]">{t('members.last_online')}</span>
-          <span className="text-[13px] font-medium text-white">
+          <span className="text-[11px] text-[var(--nex-text-dim)]">{t('members.last_online')}</span>
+          <span className="text-[13px] font-medium text-[var(--nex-text-strong)]">
             {m.online ? t('members.online') : timeAgo(m.lastSeen)}
           </span>
         </div>
         <div className="flex flex-col leading-tight">
-          <span className="text-[11px] text-[#909296]">{t('members.playtime')}</span>
-          <span className="text-[13px] font-medium text-white">{fmtPlaytime(m.playtime)}</span>
+          <span className="text-[11px] text-[var(--nex-text-dim)]">{t('members.playtime')}</span>
+          <span className="text-[13px] font-medium text-[var(--nex-text-strong)]">{fmtPlaytime(m.playtime)}</span>
         </div>
       </div>
 
       {canManage && (
         <div className="flex items-center gap-2">
-          <span className="text-[12px] text-[#909296] w-16 flex-shrink-0">{t('members.callsign')}</span>
+          <span className="text-[12px] text-[var(--nex-text-dim)] w-16 flex-shrink-0">{t('members.callsign')}</span>
           <TextInput
             value={callsign}
             onChange={setCallsign}
@@ -221,15 +221,15 @@ function MemberDetail({ gang, m, t, busy, act, armed, arm }) {
       )}
 
       <div className="flex flex-col gap-1.5">
-        <span className="text-[11px] font-medium text-[#909296] uppercase tracking-wide">{t('members.notes')}</span>
-        {arr(m.notes).length === 0 && <p className="text-[12px] text-[#5c5f66]">{t('members.no_notes')}</p>}
+        <span className="text-[12px] font-medium text-[var(--nex-text-dim)]">{t('members.notes')}</span>
+        {arr(m.notes).length === 0 && <p className="text-[12px] text-[var(--nex-text-faint)]">{t('members.no_notes')}</p>}
         {arr(m.notes).map((n, i) => (
-          <div key={i} className="flex items-center gap-2 rounded-[6px] bg-[#141517] px-2.5 py-1.5">
-            <span className="text-[12px] text-[#c1c2c5] flex-1">{n.text}</span>
-            <span className="text-[11px] text-[#5c5f66]">{n.by} · {timeAgo(n.t)}</span>
+          <div key={i} className="flex items-center gap-2 rounded-[var(--nex-radius)] bg-[var(--nex-bg)] px-2.5 py-1.5">
+            <span className="text-[12px] text-[var(--nex-text)] flex-1">{n.text}</span>
+            <span className="text-[11px] text-[var(--nex-text-faint)]">{n.by} · {timeAgo(n.t)}</span>
             {canManageOthers && (
               <span
-                className="text-[#5c5f66] hover:text-white cursor-pointer"
+                className="text-[var(--nex-text-faint)] hover:text-[var(--nex-text-strong)] cursor-pointer"
                 onClick={() => act('delNote', { member: m.key, index: i + 1 })}
               >
                 <Icon name="close" className="w-3 h-3" />
@@ -256,7 +256,7 @@ function MemberDetail({ gang, m, t, busy, act, armed, arm }) {
 
       <div className="flex flex-col gap-1.5">
         <div className="flex items-center justify-between">
-          <span className="text-[11px] font-medium text-[#909296] uppercase tracking-wide">
+          <span className="text-[12px] font-medium text-[var(--nex-text-dim)]">
             {t('members.strikes')} ({arr(m.strikes).length})
           </span>
           {canManageOthers && arr(m.strikes).length > 0 && (
@@ -264,16 +264,16 @@ function MemberDetail({ gang, m, t, busy, act, armed, arm }) {
               small
               muted
               disabled={busy !== null}
-              onClick={() => (armed === clearKey ? act('clearStrikes', { member: m.key }) : arm(clearKey))}
+              onClick={async () => { if (await confirm({ title: t('members.clear_confirm'), body: t('confirm.clear_body'), action: t('members.clear_strikes'), danger: true })) act('clearStrikes', { member: m.key }) }}
             >
-              {armed === clearKey ? t('members.clear_confirm') : t('members.clear_strikes')}
+              {t('members.clear_strikes')}
             </OutlineButton>
           )}
         </div>
         {arr(m.strikes).map((s, i) => (
-          <div key={i} className="flex items-center gap-2 rounded-[6px] bg-[#141517] px-2.5 py-1.5 border border-[#373a40]">
-            <span className="text-[12px] text-white flex-1">{s.text}</span>
-            <span className="text-[11px] text-[#5c5f66]">{s.by} · {timeAgo(s.t)}</span>
+          <div key={i} className="flex items-center gap-2 rounded-[var(--nex-radius)] bg-[var(--nex-bg)] px-2.5 py-1.5 border border-[var(--nex-border)]">
+            <span className="text-[12px] text-[var(--nex-text-strong)] flex-1">{s.text}</span>
+            <span className="text-[11px] text-[var(--nex-text-faint)]">{s.by} · {timeAgo(s.t)}</span>
           </div>
         ))}
         {canManageOthers && (
@@ -296,7 +296,8 @@ function MemberDetail({ gang, m, t, busy, act, armed, arm }) {
   )
 }
 
-function MembersTab({ gang, t, busy, act, armed, arm }) {
+function MembersTab({ gang, t, busy, act }) {
+  const confirm = useConfirm()
   const [openKey, setOpenKey] = useState(null)
   const myRank = gang.myRank
   return (
@@ -314,21 +315,21 @@ function MembersTab({ gang, t, busy, act, armed, arm }) {
               className="flex items-center gap-3 cursor-pointer"
               onClick={() => setOpenKey(open ? null : m.key)}
             >
-              <div className="relative flex h-9 w-9 items-center justify-center rounded-[8px] bg-[#141517] border border-[#2c2e33] text-[12px] font-semibold text-[#c1c2c5] flex-shrink-0">
+              <div className="relative flex h-9 w-9 items-center justify-center rounded-[var(--nex-radius)] bg-[var(--nex-bg)] border border-[var(--nex-surface-2)] text-[12px] font-semibold text-[var(--nex-text)] flex-shrink-0">
                 {m.boss ? <Icon name="crown" className="w-[18px] h-[18px]" strokeWidth={1.75} /> : initials(m.name)}
                 <span
-                  className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[#25262b] ${
-                    m.online ? 'bg-white' : 'bg-[#5c5f66]'
+                  className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[var(--nex-surface)] ${
+                    m.online ? 'bg-[var(--nex-accent)]' : 'bg-[var(--nex-text-faint)]'
                   }`}
                 />
               </div>
               <div className="flex flex-col min-w-0 flex-1 leading-tight">
-                <span className="text-[14px] font-semibold text-white truncate">
+                <span className="text-[14px] font-semibold text-[var(--nex-text-strong)] truncate">
                   {m.name}
-                  {m.callsign && <span className="ml-2 text-[12px] font-medium text-[#909296]">“{m.callsign}”</span>}
-                  {m.self && <span className="ml-2 text-[11px] font-medium text-[#909296]">({t('members.you')})</span>}
+                  {m.callsign && <span className="ml-2 text-[12px] font-medium text-[var(--nex-text-dim)]">“{m.callsign}”</span>}
+                  {m.self && <span className="ml-2 text-[11px] font-medium text-[var(--nex-text-dim)]">({t('members.you')})</span>}
                 </span>
-                <span className="text-[12px] text-[#909296]">
+                <span className="text-[12px] text-[var(--nex-text-dim)]">
                   {m.rankName} · {m.online ? t('members.online') : t('members.offline')}
                   {arr(m.strikes).length > 0 && ` · ${arr(m.strikes).length}⚠`}
                 </span>
@@ -359,14 +360,18 @@ function MembersTab({ gang, t, busy, act, armed, arm }) {
                 {canKick && (
                   <IconAction
                     icon="trash"
-                    title={armed === kickKey ? t('members.kick_confirm') : t('members.kick')}
+                    title={t('members.kick')}
                     danger
-                    armed={armed === kickKey}
                     disabled={busy !== null}
-                    onClick={(e) => {
+                    onClick={async (e) => {
                       e.stopPropagation()
-                      if (armed === kickKey) act('kick', { member: m.key })
-                      else arm(kickKey)
+                      const ok = await confirm({
+                        title: t('members.kick_confirm'),
+                        body: t('confirm.kick_body'),
+                        action: t('members.kick'),
+                        danger: true,
+                      })
+                      if (ok) act('kick', { member: m.key })
                     }}
                   />
                 )}
@@ -380,8 +385,8 @@ function MembersTab({ gang, t, busy, act, armed, arm }) {
                 t={t}
                 busy={busy}
                 act={act}
-                armed={armed}
-                arm={arm}
+               
+               
               />
             )}
           </Card>
@@ -391,40 +396,41 @@ function MembersTab({ gang, t, busy, act, armed, arm }) {
   )
 }
 
-function SettingsTab({ gang, t, busy, act, armed, arm }) {
+function SettingsTab({ gang, t, busy, act }) {
+  const confirm = useConfirm()
   const isBoss = gang.myRank === gang.ranks.length
   const bossBlocked = isBoss && gang.memberCount > 1
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex min-h-full flex-col gap-4">
       <Card className="p-4 flex items-center justify-between gap-4">
         <div className="flex flex-col min-w-0 leading-tight">
-          <span className="text-[13px] font-semibold text-white">{t('settings.leave')}</span>
-          <span className="text-[12px] text-[#909296]">
+          <span className="text-[13px] font-semibold text-[var(--nex-text-strong)]">{t('settings.leave')}</span>
+          <span className="text-[12px] text-[var(--nex-text-dim)]">
             {bossBlocked ? t('settings.boss_leave_hint') : t('settings.leave_hint')}
           </span>
         </div>
         <OutlineButton
           small
           disabled={busy !== null || bossBlocked}
-          onClick={() => (armed === 'leave' ? act('leave') : arm('leave'))}
+          onClick={async () => { if (await confirm({ title: t('settings.leave_confirm'), body: t('settings.leave_hint'), action: t('settings.leave'), danger: true })) act('leave') }}
         >
-          {armed === 'leave' ? t('settings.leave_confirm') : t('settings.leave')}
+          {t('settings.leave')}
           <Icon name="exit" className="w-3.5 h-3.5" strokeWidth={1.75} />
         </OutlineButton>
       </Card>
 
       {gang.myPerms.disband && (
-        <Card className="p-4 flex items-center justify-between gap-4 border-[#2c2e33] bg-[#141517]">
+        <Card className="p-4 flex items-center justify-between gap-4 border-[var(--nex-surface-2)] bg-[var(--nex-bg)]">
           <div className="flex flex-col min-w-0 leading-tight">
-            <span className="text-[13px] font-semibold text-white">{t('settings.disband')}</span>
-            <span className="text-[12px] text-[#909296]">{t('settings.disband_hint')}</span>
+            <span className="text-[13px] font-semibold text-[var(--nex-text-strong)]">{t('settings.disband')}</span>
+            <span className="text-[12px] text-[var(--nex-text-dim)]">{t('settings.disband_hint')}</span>
           </div>
           <PrimaryButton
             small
             disabled={busy !== null}
-            onClick={() => (armed === 'disband' ? act('disband') : arm('disband'))}
+            onClick={async () => { if (await confirm({ title: t('settings.disband_confirm'), body: t('settings.disband_hint'), action: t('settings.disband'), danger: true })) act('disband') }}
           >
-            {armed === 'disband' ? t('settings.disband_confirm') : t('settings.disband')}
+            {t('settings.disband')}
             <Icon name="trash" className="w-3.5 h-3.5" strokeWidth={1.75} />
           </PrimaryButton>
         </Card>
@@ -441,8 +447,8 @@ function CreateTab({ creation, currency, t, busy, act }) {
   if (!creation.enabled) {
     return (
       <Card className="p-5 flex flex-col items-center gap-2 text-center">
-        <Icon name="shield" className="w-6 h-6 text-[#5c5f66]" strokeWidth={1.5} />
-        <span className="text-[13px] text-[#909296]">{t('create.disabled_hint')}</span>
+        <Icon name="shield" className="w-6 h-6 text-[var(--nex-text-faint)]" strokeWidth={1.5} />
+        <span className="text-[13px] text-[var(--nex-text-dim)]">{t('create.disabled_hint')}</span>
       </Card>
     )
   }
@@ -450,11 +456,11 @@ function CreateTab({ creation, currency, t, busy, act }) {
   return (
     <Card className="p-5 flex flex-col gap-4">
       <div className="flex flex-col gap-1.5">
-        <span className="text-[12px] font-medium text-[#909296]">{t('create.name_label')}</span>
+        <span className="text-[12px] font-medium text-[var(--nex-text-dim)]">{t('create.name_label')}</span>
         <TextInput value={name} onChange={setName} maxLength={24} placeholder={t('create.name_placeholder')} />
       </div>
       <div className="flex flex-col gap-1.5">
-        <span className="text-[12px] font-medium text-[#909296]">{t('create.tag_label')}</span>
+        <span className="text-[12px] font-medium text-[var(--nex-text-dim)]">{t('create.tag_label')}</span>
         <TextInput
           value={tag}
           onChange={(v) => setTag(v.toUpperCase())}
@@ -463,10 +469,10 @@ function CreateTab({ creation, currency, t, busy, act }) {
           className="w-32"
         />
       </div>
-      <div className="flex items-center justify-between border-t border-[#373a40] pt-4">
-        <span className="text-[13px] text-[#909296]">
+      <div className="flex items-center justify-between border-t border-[var(--nex-border)] pt-4">
+        <span className="text-[13px] text-[var(--nex-text-dim)]">
           {t('create.cost')}{' '}
-          <span className="font-semibold text-white tabular-nums">
+          <span className="font-semibold text-[var(--nex-text-strong)] tabular-nums">
             {creation.cost > 0 ? `${currency}${creation.cost}` : t('create.free')}
           </span>
         </span>
@@ -497,9 +503,9 @@ function InvitesTab({ invites, t, busy, act }) {
   if (live.length === 0) {
     return (
       <Card className="p-5 flex flex-col items-center gap-2 text-center">
-        <Icon name="mail" className="w-6 h-6 text-[#5c5f66]" strokeWidth={1.5} />
-        <span className="text-[13px] font-semibold text-white">{t('invites.empty_title')}</span>
-        <span className="text-[12px] text-[#909296]">{t('invites.empty_hint')}</span>
+        <Icon name="mail" className="w-6 h-6 text-[var(--nex-text-faint)]" strokeWidth={1.5} />
+        <span className="text-[13px] font-semibold text-[var(--nex-text-strong)]">{t('invites.empty_title')}</span>
+        <span className="text-[12px] text-[var(--nex-text-dim)]">{t('invites.empty_hint')}</span>
       </Card>
     )
   }
@@ -508,14 +514,14 @@ function InvitesTab({ invites, t, busy, act }) {
     <div className="flex flex-col gap-2">
       {live.map((inv) => (
         <Card key={inv.gangId} className="p-4 flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-[8px] bg-[#141517] border border-[#2c2e33] text-[#c1c2c5] flex-shrink-0">
+          <div className="flex h-9 w-9 items-center justify-center rounded-[var(--nex-radius)] bg-[var(--nex-bg)] border border-[var(--nex-surface-2)] text-[var(--nex-text)] flex-shrink-0">
             <Icon name="shield" className="w-[18px] h-[18px]" strokeWidth={1.75} />
           </div>
           <div className="flex flex-col min-w-0 flex-1 leading-tight">
-            <span className="text-[14px] font-semibold text-white truncate">
-              {inv.gangName} <span className="text-[#909296] font-medium">[{inv.tag}]</span>
+            <span className="text-[14px] font-semibold text-[var(--nex-text-strong)] truncate">
+              {inv.gangName} <span className="text-[var(--nex-text-dim)] font-medium">[{inv.tag}]</span>
             </span>
-            <span className="text-[12px] text-[#909296] tabular-nums">
+            <span className="text-[12px] text-[var(--nex-text-dim)] tabular-nums">
               {t('invites.invited_by')} {inv.by} · {t('invites.expires')} {fmtTime(inv.expiresIn - elapsed)}
             </span>
           </div>
@@ -636,12 +642,12 @@ function TurfMap({ zones, selected, onSelect }) {
   }
 
   const mapBtn =
-    'flex h-7 w-7 items-center justify-center rounded-[6px] border border-[#373a40] bg-[#1a1b1e]/90 text-[#c1c2c5] cursor-pointer hover:bg-[#2c2e33] hover:text-white transition-colors'
+    'flex h-7 w-7 items-center justify-center rounded-[var(--nex-radius)] border border-[var(--nex-border)] bg-[var(--nex-bg-alt)] text-[var(--nex-text)] cursor-pointer hover:bg-[var(--nex-surface-2)] hover:text-[var(--nex-text-strong)] transition-colors'
 
   return (
     <div
       ref={boxRef}
-      className="relative h-full w-full overflow-hidden rounded-[8px] border border-[#2c2e33] bg-[#0e0f11]"
+      className="relative h-full w-full overflow-hidden rounded-[var(--nex-radius)] border border-[var(--nex-surface-2)] bg-[var(--nex-screen-2)]"
     >
       <svg
         viewBox={`${view.x} ${view.y} ${view.w} ${vh(view.w)}`}
@@ -658,14 +664,16 @@ function TurfMap({ zones, selected, onSelect }) {
           width={VW}
           height={VH}
           preserveAspectRatio="none"
-          style={{ filter: 'grayscale(1) brightness(0.38) contrast(1.25)' }}
+          style={{ filter: 'var(--nex-map-filter)' }}
         />
         {zones.map((z) => {
           const x = ux(z.x)
           const y = uy(z.y)
           const r = Math.max(ur(z.radius), 11 * k)
           const isSel = selected === z.id
-          const col = z.owner && z.owner.color ? `rgb(${z.owner.color.r},${z.owner.color.g},${z.owner.color.b})` : '#ffffff'
+          const col = z.owner && z.owner.color
+            ? `rgb(${z.owner.color.r},${z.owner.color.g},${z.owner.color.b})`
+            : 'var(--nex-accent)'
           const fillOpacity = z.owner ? (z.mine ? 0.3 + z.heat * 0.35 : 0.18 + z.heat * 0.3) : 0.05
           return (
             <g
@@ -676,26 +684,26 @@ function TurfMap({ zones, selected, onSelect }) {
               }}
               className="cursor-pointer"
             >
+              {/* Colours go through `style` rather than presentation
+                  attributes so the theme's custom properties resolve. */}
               <circle
                 cx={x}
                 cy={y}
                 r={r}
-                fill={col}
                 fillOpacity={fillOpacity}
-                stroke={isSel ? '#ffffff' : col}
                 strokeOpacity={z.owner || isSel ? 1 : 0.55}
                 strokeWidth={(isSel ? 2.5 : 1.5) * k}
                 strokeDasharray={z.owner ? undefined : `${5 * k} ${5 * k}`}
+                style={{ fill: col, stroke: isSel ? 'var(--nex-accent)' : col }}
               />
               {z.mine && !isSel && (
                 <circle
                   cx={x}
                   cy={y}
                   r={r + 3 * k}
-                  fill="none"
-                  stroke="#ffffff"
                   strokeOpacity="0.85"
                   strokeWidth={1.25 * k}
+                  style={{ fill: 'none', stroke: 'var(--nex-accent)' }}
                 />
               )}
               <text
@@ -705,11 +713,15 @@ function TurfMap({ zones, selected, onSelect }) {
                 textAnchor="middle"
                 fontSize={10.5 * k}
                 fontWeight="700"
-                fill={z.mine || isSel ? '#ffffff' : z.owner ? '#e9ecef' : '#c1c2c5'}
-                stroke="#000000"
                 strokeWidth={0.45 * k}
                 paintOrder="stroke"
                 className="pointer-events-none select-none"
+                style={{
+                  fill: z.mine || isSel
+                    ? 'var(--nex-accent)'
+                    : z.owner ? 'var(--nex-text-strong)' : 'var(--nex-text)',
+                  stroke: 'var(--nex-screen)',
+                }}
               >
                 {z.owner ? z.owner.tag : '·'}
               </text>
@@ -732,7 +744,8 @@ function TurfMap({ zones, selected, onSelect }) {
   )
 }
 
-function TurfsTab({ turf, t, busy, act, armed, arm, currency }) {
+function TurfsTab({ turf, t, busy, act, currency }) {
+  const confirm = useConfirm()
   const [selected, setSelected] = useState(null)
   const [claimName, setClaimName] = useState('')
   const zones = arr(turf.zones)
@@ -755,10 +768,10 @@ function TurfsTab({ turf, t, busy, act, armed, arm, currency }) {
               <div
                 key={z.id}
                 onClick={() => setSelected(isSel ? null : z.id)}
-                className={`rounded-[8px] border px-3 py-2 cursor-pointer transition-colors ${
+                className={`rounded-[var(--nex-radius)] border px-3 py-2 cursor-pointer transition-colors ${
                   isSel
-                    ? 'border-[#909296] bg-[#2c2e33]'
-                    : 'border-[#373a40] bg-[#25262b] hover:bg-[#2c2e33]'
+                    ? 'border-[var(--nex-text-dim)] bg-[var(--nex-surface-2)]'
+                    : 'border-[var(--nex-border)] bg-[var(--nex-surface)] hover:bg-[var(--nex-surface-2)]'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
@@ -768,16 +781,16 @@ function TurfsTab({ turf, t, busy, act, armed, arm, currency }) {
                       style={{
                         background: z.owner && z.owner.color
                           ? `rgb(${z.owner.color.r},${z.owner.color.g},${z.owner.color.b})`
-                          : '#5c5f66',
+                          : 'var(--nex-text-faint)',
                       }}
                     />
-                    <span className="text-[13px] font-semibold text-white truncate">{z.label}</span>
+                    <span className="text-[13px] font-semibold text-[var(--nex-text-strong)] truncate">{z.label}</span>
                   </span>
-                  <span className="text-[12px] text-[#909296] tabular-nums flex-shrink-0">
+                  <span className="text-[12px] text-[var(--nex-text-dim)] tabular-nums flex-shrink-0">
                     {Math.round(z.heat * 100)}%
                   </span>
                 </div>
-                <span className="text-[11px] text-[#909296] block truncate">
+                <span className="text-[11px] text-[var(--nex-text-dim)] block truncate">
                   {z.owner
                     ? z.mine
                       ? t('turfs.your_turf')
@@ -786,21 +799,21 @@ function TurfsTab({ turf, t, busy, act, armed, arm, currency }) {
                   {z.custom ? ` · ${t('turfs.claimed_turf')}` : ''}
                 </span>
                 {isSel && (arr(z.standings).length > 0 || (z.custom && z.mineCreated && custom.canManage)) && (
-                  <div className="flex flex-col gap-1 border-t border-[#373a40] mt-2 pt-2">
+                  <div className="flex flex-col gap-1 border-t border-[var(--nex-border)] mt-2 pt-2">
                     {arr(z.standings).map((s) => (
                       <div key={s.id} className="flex items-center gap-2">
-                        <span className="w-10 text-[11px] font-semibold text-[#c1c2c5] truncate">[{s.tag}]</span>
-                        <div className="flex-1 h-1.5 rounded-full bg-[#141517] overflow-hidden">
+                        <span className="w-10 text-[11px] font-semibold text-[var(--nex-text)] truncate">[{s.tag}]</span>
+                        <div className="flex-1 h-1.5 rounded-full bg-[var(--nex-bg)] overflow-hidden">
                           <div
                             className="h-full rounded-full"
                             style={{
                               width: `${Math.min(100, (s.pts / s.max) * 100)}%`,
-                              background: s.color ? `rgb(${s.color.r},${s.color.g},${s.color.b})` : '#ffffff',
+                              background: s.color ? `rgb(${s.color.r},${s.color.g},${s.color.b})` : 'var(--nex-accent)',
                               opacity: z.owner && s.id === z.owner.id ? 1 : 0.45,
                             }}
                           />
                         </div>
-                        <span className="w-7 text-right text-[11px] text-[#909296] tabular-nums">{s.pts}</span>
+                        <span className="w-7 text-right text-[11px] text-[var(--nex-text-dim)] tabular-nums">{s.pts}</span>
                       </div>
                     ))}
                     {z.custom && z.mineCreated && custom.canManage && (
@@ -809,13 +822,18 @@ function TurfsTab({ turf, t, busy, act, armed, arm, currency }) {
                         muted
                         disabled={busy !== null}
                         className="mt-1 self-start"
-                        onClick={(e) => {
+                        onClick={async (e) => {
                           e.stopPropagation()
-                          if (armed === `abandon:${z.id}`) act('removeTurf', { zoneId: z.id })
-                          else arm(`abandon:${z.id}`)
+                          const ok = await confirm({
+                            title: t('turfs.abandon_confirm'),
+                            body: t('confirm.abandon_turf_body'),
+                            action: t('turfs.abandon'),
+                            danger: true,
+                          })
+                          if (ok) act('removeTurf', { zoneId: z.id })
                         }}
                       >
-                        {armed === `abandon:${z.id}` ? t('turfs.abandon_confirm') : t('turfs.abandon')}
+                        {t('turfs.abandon')}
                       </OutlineButton>
                     )}
                   </div>
@@ -827,7 +845,7 @@ function TurfsTab({ turf, t, busy, act, armed, arm, currency }) {
 
         {/* Claiming: plants a new turf at the player's current position. */}
         {custom.enabled && custom.canManage && (
-          <div className="flex-shrink-0 flex flex-col gap-1.5 border-t border-[#2c2e33] mt-2 pt-2.5">
+          <div className="flex-shrink-0 flex flex-col gap-1.5 border-t border-[var(--nex-surface-2)] mt-2 pt-2.5">
             {custom.canCreate ? (
               <>
                 <TextInput
@@ -847,20 +865,21 @@ function TurfsTab({ turf, t, busy, act, armed, arm, currency }) {
                   {t('turfs.claim_submit')}
                   {custom.cost > 0 && <span className="tabular-nums">· {currency}{custom.cost}</span>}
                 </PrimaryButton>
-                <p className="text-[11px] leading-snug text-[#909296]">{t('turfs.claim_hint')}</p>
+                <p className="text-[11px] leading-snug text-[var(--nex-text-dim)]">{t('turfs.claim_hint')}</p>
               </>
             ) : (
-              <p className="text-[11px] leading-snug text-[#909296]">{t('turfs.claim_limit')}</p>
+              <p className="text-[11px] leading-snug text-[var(--nex-text-dim)]">{t('turfs.claim_limit')}</p>
             )}
           </div>
         )}
-        <p className="pt-2 text-[11px] leading-relaxed text-[#909296] flex-shrink-0">{t('turfs.hint')}</p>
+        <p className="pt-2 text-[11px] leading-relaxed text-[var(--nex-text-dim)] flex-shrink-0">{t('turfs.hint')}</p>
       </div>
     </div>
   )
 }
 
-function WarCard({ war, t, elapsed, busy, act, armed, arm, canWar }) {
+function WarCard({ war, t, elapsed, busy, act, canWar }) {
+  const confirm = useConfirm()
   const active = war.state === 'active'
   const surrenderKey = `surrender:${war.id}`
   const cancelKey = `cancel:${war.id}`
@@ -871,15 +890,15 @@ function WarCard({ war, t, elapsed, busy, act, armed, arm, canWar }) {
     : `${t('wars.expires')} ${fmtTime(war.expiresIn - elapsed)}`
 
   return (
-    <Card className={`p-4 flex items-center gap-3 ${active ? 'border-[#909296]' : ''}`}>
-      <div className="flex h-9 w-9 items-center justify-center rounded-[8px] bg-[#141517] border border-[#2c2e33] text-[#c1c2c5] flex-shrink-0">
+    <Card className={`p-4 flex items-center gap-3 ${active ? 'border-[var(--nex-text-dim)]' : ''}`}>
+      <div className="flex h-9 w-9 items-center justify-center rounded-[var(--nex-radius)] bg-[var(--nex-bg)] border border-[var(--nex-surface-2)] text-[var(--nex-text)] flex-shrink-0">
         <Icon name={active ? 'swords' : 'flag'} className="w-[18px] h-[18px]" strokeWidth={1.75} />
       </div>
       <div className="flex flex-col min-w-0 flex-1 leading-tight">
-        <span className="text-[14px] font-semibold text-white truncate">
-          {war.other.name} <span className="text-[#909296] font-medium">[{war.other.tag}]</span>
+        <span className="text-[14px] font-semibold text-[var(--nex-text-strong)] truncate">
+          {war.other.name} <span className="text-[var(--nex-text-dim)] font-medium">[{war.other.tag}]</span>
         </span>
-        <span className="text-[12px] text-[#909296] tabular-nums">
+        <span className="text-[12px] text-[var(--nex-text-dim)] tabular-nums">
           {active
             ? `${t('wars.kills')} ${war.myKills} : ${war.theirKills} · ${timeLeft}`
             : `${t('wars.proposed_by')} ${war.proposedBy} · ${timeLeft}`}
@@ -889,9 +908,9 @@ function WarCard({ war, t, elapsed, busy, act, armed, arm, canWar }) {
         <OutlineButton
           small
           disabled={busy !== null}
-          onClick={() => (armed === surrenderKey ? act('surrenderWar', { warId: war.id }) : arm(surrenderKey))}
+          onClick={async () => { if (await confirm({ title: t('wars.surrender_confirm'), body: t('confirm.surrender_body'), action: t('wars.surrender'), danger: true })) act('surrenderWar', { warId: war.id }) }}
         >
-          {armed === surrenderKey ? t('wars.surrender_confirm') : t('wars.surrender')}
+          {t('wars.surrender')}
         </OutlineButton>
       )}
       {war.canRespond && (
@@ -909,16 +928,17 @@ function WarCard({ war, t, elapsed, busy, act, armed, arm, canWar }) {
           small
           muted
           disabled={busy !== null}
-          onClick={() => (armed === cancelKey ? act('cancelWar', { warId: war.id }) : arm(cancelKey))}
+          onClick={async () => { if (await confirm({ title: t('wars.cancel_confirm'), body: t('confirm.withdraw_war_body'), action: t('wars.cancel') })) act('cancelWar', { warId: war.id }) }}
         >
-          {armed === cancelKey ? t('wars.cancel_confirm') : t('wars.cancel')}
+          {t('wars.cancel')}
         </OutlineButton>
       )}
     </Card>
   )
 }
 
-function WarsTab({ turf, t, busy, act, armed, arm }) {
+function WarsTab({ turf, t, busy, act }) {
+  const confirm = useConfirm()
   // Countdowns tick locally; the server re-validates every action anyway.
   const [receivedAt] = useState(() => Date.now())
   const [now, setNow] = useState(Date.now())
@@ -941,20 +961,20 @@ function WarsTab({ turf, t, busy, act, armed, arm }) {
   return (
     <div className="flex flex-col gap-4">
       {!turf.canWar && (
-        <p className="px-1 text-[12px] leading-relaxed text-[#909296]">{t('wars.no_permission_hint')}</p>
+        <p className="px-1 text-[12px] leading-relaxed text-[var(--nex-text-dim)]">{t('wars.no_permission_hint')}</p>
       )}
 
       {sections.length === 0 && (
         <Card className="p-5 flex flex-col items-center gap-2 text-center">
-          <Icon name="swords" className="w-6 h-6 text-[#5c5f66]" strokeWidth={1.5} />
-          <span className="text-[13px] font-semibold text-white">{t('wars.no_wars')}</span>
-          <span className="text-[12px] text-[#909296]">{t('wars.no_wars_hint')}</span>
+          <Icon name="swords" className="w-6 h-6 text-[var(--nex-text-faint)]" strokeWidth={1.5} />
+          <span className="text-[13px] font-semibold text-[var(--nex-text-strong)]">{t('wars.no_wars')}</span>
+          <span className="text-[12px] text-[var(--nex-text-dim)]">{t('wars.no_wars_hint')}</span>
         </Card>
       )}
 
       {sections.map((s) => (
         <div key={s.key} className="flex flex-col gap-2">
-          <span className="px-1 text-[11px] font-medium text-[#909296] uppercase tracking-wide">{s.label}</span>
+          <span className="px-1 text-[12px] font-medium text-[var(--nex-text-dim)]">{s.label}</span>
           {s.wars.map((w) => (
             <WarCard
               key={w.id}
@@ -963,8 +983,8 @@ function WarsTab({ turf, t, busy, act, armed, arm }) {
               elapsed={elapsed}
               busy={busy}
               act={act}
-              armed={armed}
-              arm={arm}
+             
+             
               canWar={turf.canWar}
             />
           ))}
@@ -973,27 +993,27 @@ function WarsTab({ turf, t, busy, act, armed, arm }) {
 
       {turf.canWar && (
         <div className="flex flex-col gap-2">
-          <span className="px-1 text-[11px] font-medium text-[#909296] uppercase tracking-wide">{t('wars.declare')}</span>
+          <span className="px-1 text-[12px] font-medium text-[var(--nex-text-dim)]">{t('wars.declare')}</span>
           {rivals.length === 0 ? (
-            <p className="px-1 text-[12px] text-[#909296]">{t('wars.no_rivals')}</p>
+            <p className="px-1 text-[12px] text-[var(--nex-text-dim)]">{t('wars.no_rivals')}</p>
           ) : (
             rivals.map((r) => {
               const declareKey = `declare:${r.id}`
               return (
                 <Card key={r.id} className="p-3 flex items-center gap-3">
                   <div className="flex flex-col min-w-0 flex-1 leading-tight">
-                    <span className="text-[14px] font-semibold text-white truncate">
-                      {r.name} <span className="text-[#909296] font-medium">[{r.tag}]</span>
+                    <span className="text-[14px] font-semibold text-[var(--nex-text-strong)] truncate">
+                      {r.name} <span className="text-[var(--nex-text-dim)] font-medium">[{r.tag}]</span>
                     </span>
-                    {r.status && <span className="text-[12px] text-[#909296]">{statusLabel[r.status] || r.status}</span>}
+                    {r.status && <span className="text-[12px] text-[var(--nex-text-dim)]">{statusLabel[r.status] || r.status}</span>}
                   </div>
                   {!r.status && (
                     <OutlineButton
                       small
                       disabled={busy !== null}
-                      onClick={() => (armed === declareKey ? act('proposeWar', { target: r.id }) : arm(declareKey))}
+                      onClick={async () => { if (await confirm({ title: t('wars.declare_confirm'), body: t('confirm.declare_body'), action: t('wars.declare_action') })) act('proposeWar', { target: r.id }) }}
                     >
-                      {armed === declareKey ? t('wars.declare_confirm') : t('wars.declare_action')}
+                      {t('wars.declare_action')}
                       <Icon name="swords" className="w-3.5 h-3.5" strokeWidth={1.75} />
                     </OutlineButton>
                   )}
@@ -1001,7 +1021,7 @@ function WarsTab({ turf, t, busy, act, armed, arm }) {
               )
             })
           )}
-          <p className="px-1 text-[12px] leading-relaxed text-[#909296]">{t('wars.declare_hint')}</p>
+          <p className="px-1 text-[12px] leading-relaxed text-[var(--nex-text-dim)]">{t('wars.declare_hint')}</p>
         </div>
       )}
     </div>
@@ -1016,11 +1036,11 @@ function BankTab({ gang, t, busy, act, currency }) {
     return v.startsWith('bank.') ? k : v
   }
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex min-h-full flex-col gap-4">
       <Card className="p-4 flex items-center justify-between gap-4 flex-wrap">
         <div className="flex flex-col leading-tight">
-          <span className="text-[12px] text-[#909296]">{t('bank.balance')}</span>
-          <span className="text-[22px] font-bold text-white tabular-nums">{fmtMoney(gang.bank, currency)}</span>
+          <span className="text-[12px] text-[var(--nex-text-dim)]">{t('bank.balance')}</span>
+          <span className="text-[22px] font-bold text-[var(--nex-text-strong)] tabular-nums">{fmtMoney(gang.bank, currency)}</span>
         </div>
         {(gang.myPerms.deposit || gang.myPerms.withdraw) && (
           <div className="flex items-center gap-2">
@@ -1058,24 +1078,24 @@ function BankTab({ gang, t, busy, act, currency }) {
         )}
       </Card>
 
-      <div className="flex flex-col gap-1.5">
-        <span className="px-1 text-[11px] font-medium text-[#909296] uppercase tracking-wide">{t('bank.history')}</span>
-        {arr(gang.tx).length === 0 && <p className="px-1 text-[12px] text-[#909296]">{t('bank.empty')}</p>}
+      <div className="flex min-h-0 flex-1 flex-col gap-1.5">
+        <span className="px-1 text-[12px] font-medium text-[var(--nex-text-dim)]">{t('bank.history')}</span>
+        {arr(gang.tx).length === 0 && <p className="px-1 text-[12px] text-[var(--nex-text-dim)]">{t('bank.empty')}</p>}
         {arr(gang.tx).map((x, i) => (
           <Card key={i} className="px-3 py-2 flex items-center gap-3">
             <span
               className={`text-[13px] font-bold tabular-nums w-24 flex-shrink-0 ${
-                x.amount >= 0 ? 'text-white' : 'text-[#909296]'
+                x.amount >= 0 ? 'text-[var(--nex-text-strong)]' : 'text-[var(--nex-text-dim)]'
               }`}
             >
               {x.amount >= 0 ? '+' : '−'}{fmtMoney(Math.abs(x.amount), currency)}
             </span>
-            <span className="text-[12px] text-[#c1c2c5] flex-1 truncate">
+            <span className="text-[12px] text-[var(--nex-text)] flex-1 truncate">
               {kindLabel(x.kind)}
               {x.by ? ` · ${x.by}` : ''}
             </span>
-            <span className="text-[11px] text-[#5c5f66] tabular-nums flex-shrink-0">{fmtMoney(x.bal, currency)}</span>
-            <span className="text-[11px] text-[#5c5f66] tabular-nums w-10 text-right flex-shrink-0">{timeAgo(x.t)}</span>
+            <span className="text-[11px] text-[var(--nex-text-faint)] tabular-nums flex-shrink-0">{fmtMoney(x.bal, currency)}</span>
+            <span className="text-[11px] text-[var(--nex-text-faint)] tabular-nums w-10 text-right flex-shrink-0">{timeAgo(x.t)}</span>
           </Card>
         ))}
       </div>
@@ -1083,7 +1103,8 @@ function BankTab({ gang, t, busy, act, currency }) {
   )
 }
 
-function MissionsTab({ ops, t, busy, act, armed, arm, currency }) {
+function MissionsTab({ ops, t, busy, act, currency }) {
+  const confirm = useConfirm()
   const [receivedAt] = useState(() => Date.now())
   const [now, setNow] = useState(Date.now())
   useEffect(() => {
@@ -1093,7 +1114,7 @@ function MissionsTab({ ops, t, busy, act, armed, arm, currency }) {
   const elapsed = (now - receivedAt) / 1000
 
   if (!ops.missionsEnabled) {
-    return <p className="px-1 text-[12px] text-[#909296]">{t('missions.disabled')}</p>
+    return <p className="px-1 text-[12px] text-[var(--nex-text-dim)]">{t('missions.disabled')}</p>
   }
   const cooldown = Math.max(0, ops.cooldown - elapsed)
   const stageLabel = (s) => {
@@ -1102,34 +1123,34 @@ function MissionsTab({ ops, t, busy, act, armed, arm, currency }) {
   }
 
   return (
-    <div className="flex flex-col gap-3">
-      {!ops.canMissions && <p className="px-1 text-[12px] text-[#909296]">{t('missions.no_permission_hint')}</p>}
+    <div className="flex min-h-full flex-col gap-4">
+      {!ops.canMissions && <p className="px-1 text-[12px] text-[var(--nex-text-dim)]">{t('missions.no_permission_hint')}</p>}
 
       {ops.active ? (
         <Card className="p-4 flex flex-col gap-2.5">
           <div className="flex items-center justify-between gap-3">
             <div className="flex flex-col leading-tight min-w-0">
-              <span className="text-[14px] font-semibold text-white truncate">{ops.active.label}</span>
-              <span className="text-[12px] text-[#909296]">
+              <span className="text-[14px] font-semibold text-[var(--nex-text-strong)] truncate">{ops.active.label}</span>
+              <span className="text-[12px] text-[var(--nex-text-dim)]">
                 {stageLabel(ops.active.stage)} · {t('missions.started_by')} {ops.active.starter}
               </span>
             </div>
-            <span className="text-[14px] font-semibold text-white tabular-nums flex-shrink-0">
+            <span className="text-[14px] font-semibold text-[var(--nex-text-strong)] tabular-nums flex-shrink-0">
               {fmtTime(Math.max(0, ops.active.timeLeft - elapsed))}
             </span>
           </div>
-          <div className="flex items-center justify-between border-t border-[#373a40] pt-2.5">
-            <span className="text-[13px] text-[#909296]">
+          <div className="flex items-center justify-between border-t border-[var(--nex-border)] pt-2.5">
+            <span className="text-[13px] text-[var(--nex-text-dim)]">
               {t('missions.reward')}{' '}
-              <span className="text-white font-semibold tabular-nums">{fmtMoney(ops.active.reward, currency)}</span>
+              <span className="text-[var(--nex-text-strong)] font-semibold tabular-nums">{fmtMoney(ops.active.reward, currency)}</span>
             </span>
             {ops.canMissions && (
               <OutlineButton
                 small
                 disabled={busy !== null}
-                onClick={() => (armed === 'abandon' ? act('abandonMission') : arm('abandon'))}
+                onClick={async () => { if (await confirm({ title: t('missions.abandon_confirm'), body: t('confirm.abandon_mission_body'), action: t('missions.abandon'), danger: true })) act('abandonMission') }}
               >
-                {armed === 'abandon' ? t('missions.abandon_confirm') : t('missions.abandon')}
+                {t('missions.abandon')}
               </OutlineButton>
             )}
           </div>
@@ -1137,28 +1158,28 @@ function MissionsTab({ ops, t, busy, act, armed, arm, currency }) {
       ) : (
         <>
           {cooldown > 0 && (
-            <p className="px-1 text-[12px] text-[#909296] tabular-nums">
+            <p className="px-1 text-[12px] text-[var(--nex-text-dim)] tabular-nums">
               {t('missions.cooldown')} {fmtTime(cooldown)}
             </p>
           )}
           <div className="flex items-center justify-between px-1">
-            <span className="text-[11px] font-medium text-[#909296] uppercase tracking-wide">{t('missions.offers')}</span>
-            <span className="text-[11px] text-[#5c5f66] tabular-nums">
+            <span className="text-[12px] font-medium text-[var(--nex-text-dim)]">{t('missions.offers')}</span>
+            <span className="text-[11px] text-[var(--nex-text-faint)] tabular-nums">
               {t('missions.resets')} {fmtTime(Math.max(0, ops.offerResetIn - elapsed))}
             </span>
           </div>
           {arr(ops.offers).map((o) => (
             <Card key={o.id} className="p-3.5 flex items-center gap-3">
-              <div className="flex h-9 w-9 items-center justify-center rounded-[8px] bg-[#141517] border border-[#2c2e33] text-[#c1c2c5] flex-shrink-0">
+              <div className="flex h-9 w-9 items-center justify-center rounded-[var(--nex-radius)] bg-[var(--nex-bg)] border border-[var(--nex-surface-2)] text-[var(--nex-text)] flex-shrink-0">
                 <Icon name="briefcase" className="w-[18px] h-[18px]" strokeWidth={1.75} />
               </div>
               <div className="flex flex-col min-w-0 flex-1 leading-tight">
-                <span className="text-[14px] font-semibold text-white truncate">{o.label}</span>
-                <span className="text-[12px] text-[#909296] truncate">{o.desc}</span>
+                <span className="text-[14px] font-semibold text-[var(--nex-text-strong)] truncate">{o.label}</span>
+                <span className="text-[12px] text-[var(--nex-text-dim)] truncate">{o.desc}</span>
               </div>
               <div className="flex flex-col items-end leading-tight flex-shrink-0">
-                <span className="text-[13px] font-semibold text-white tabular-nums">{fmtMoney(o.reward, currency)}</span>
-                <span className="text-[11px] text-[#909296]">+{o.rep} rep</span>
+                <span className="text-[13px] font-semibold text-[var(--nex-text-strong)] tabular-nums">{fmtMoney(o.reward, currency)}</span>
+                <span className="text-[11px] text-[var(--nex-text-dim)]">+{o.rep} rep</span>
               </div>
               {ops.canMissions && (
                 <PrimaryButton
@@ -1177,7 +1198,8 @@ function MissionsTab({ ops, t, busy, act, armed, arm, currency }) {
   )
 }
 
-function ContractsTab({ ops, t, busy, act, armed, arm, currency }) {
+function ContractsTab({ ops, t, busy, act, currency }) {
+  const confirm = useConfirm()
   const [receivedAt] = useState(() => Date.now())
   const [now, setNow] = useState(Date.now())
   useEffect(() => {
@@ -1193,28 +1215,28 @@ function ContractsTab({ ops, t, busy, act, armed, arm, currency }) {
   const valid = Number(target) > 0 && rewardVal >= (ops.contractMin || 0)
 
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex min-h-full flex-col gap-4">
       {ops.contractsEnabled && ops.canContracts && (
         <Card className="p-4 flex flex-col gap-3">
-          <span className="text-[13px] font-semibold text-white">{t('contracts.place')}</span>
+          <span className="text-[13px] font-semibold text-[var(--nex-text-strong)]">{t('contracts.place')}</span>
           <div className="flex gap-3">
             <div className="flex flex-col gap-1.5 w-32">
-              <span className="text-[12px] font-medium text-[#909296]">{t('contracts.target')}</span>
+              <span className="text-[12px] font-medium text-[var(--nex-text-dim)]">{t('contracts.target')}</span>
               <TextInput value={target} onChange={(v) => setTarget(v.replace(/[^0-9]/g, ''))} placeholder="#" />
             </div>
             <div className="flex flex-col gap-1.5 w-36">
-              <span className="text-[12px] font-medium text-[#909296]">
+              <span className="text-[12px] font-medium text-[var(--nex-text-dim)]">
                 {t('contracts.reward')} (min {fmtMoney(ops.contractMin, currency)})
               </span>
               <TextInput value={reward} onChange={(v) => setReward(v.replace(/[^0-9]/g, ''))} placeholder="0" />
             </div>
             <div className="flex flex-col gap-1.5 flex-1">
-              <span className="text-[12px] font-medium text-[#909296]">{t('contracts.reason')}</span>
+              <span className="text-[12px] font-medium text-[var(--nex-text-dim)]">{t('contracts.reason')}</span>
               <TextInput value={reason} onChange={setReason} maxLength={80} placeholder="…" />
             </div>
           </div>
-          <div className="flex items-center justify-between border-t border-[#373a40] pt-3">
-            <span className="text-[11px] text-[#909296] flex-1 pr-4">{t('contracts.escrow_hint')}</span>
+          <div className="flex items-center justify-between border-t border-[var(--nex-border)] pt-3">
+            <span className="text-[11px] text-[var(--nex-text-dim)] flex-1 pr-4">{t('contracts.escrow_hint')}</span>
             <PrimaryButton
               small
               disabled={!valid || busy !== null}
@@ -1231,26 +1253,26 @@ function ContractsTab({ ops, t, busy, act, armed, arm, currency }) {
           </div>
         </Card>
       )}
-      {!ops.canContracts && <p className="px-1 text-[12px] text-[#909296]">{t('contracts.no_permission_hint')}</p>}
+      {!ops.canContracts && <p className="px-1 text-[12px] text-[var(--nex-text-dim)]">{t('contracts.no_permission_hint')}</p>}
 
       <div className="flex flex-col gap-1.5">
-        <span className="px-1 text-[11px] font-medium text-[#909296] uppercase tracking-wide">{t('contracts.open')}</span>
-        {arr(ops.contracts).length === 0 && <p className="px-1 text-[12px] text-[#909296]">{t('contracts.none')}</p>}
+        <span className="px-1 text-[12px] font-medium text-[var(--nex-text-dim)]">{t('contracts.open')}</span>
+        {arr(ops.contracts).length === 0 && <p className="px-1 text-[12px] text-[var(--nex-text-dim)]">{t('contracts.none')}</p>}
         {arr(ops.contracts).map((c) => {
           const cancelKey = `ccancel:${c.id}`
           return (
             <Card key={c.id} className="p-3 flex items-center gap-3">
-              <div className="flex h-9 w-9 items-center justify-center rounded-[8px] bg-[#141517] border border-[#2c2e33] text-[#c1c2c5] flex-shrink-0">
+              <div className="flex h-9 w-9 items-center justify-center rounded-[var(--nex-radius)] bg-[var(--nex-bg)] border border-[var(--nex-surface-2)] text-[var(--nex-text)] flex-shrink-0">
                 <Icon name="crosshair" className="w-[18px] h-[18px]" strokeWidth={1.75} />
               </div>
               <div className="flex flex-col min-w-0 flex-1 leading-tight">
-                <span className="text-[14px] font-semibold text-white truncate">
+                <span className="text-[14px] font-semibold text-[var(--nex-text-strong)] truncate">
                   {c.targetName}
-                  <span className="ml-2 text-[13px] font-semibold text-[#c1c2c5] tabular-nums">
+                  <span className="ml-2 text-[13px] font-semibold text-[var(--nex-text)] tabular-nums">
                     {fmtMoney(c.reward, currency)}
                   </span>
                 </span>
-                <span className="text-[12px] text-[#909296] truncate">
+                <span className="text-[12px] text-[var(--nex-text-dim)] truncate">
                   {c.reason} · {t('contracts.by')} [{c.by}] · {t('contracts.expires')}{' '}
                   {fmtLong(Math.max(0, c.expiresIn - elapsed))}
                 </span>
@@ -1260,9 +1282,9 @@ function ContractsTab({ ops, t, busy, act, armed, arm, currency }) {
                   small
                   muted
                   disabled={busy !== null}
-                  onClick={() => (armed === cancelKey ? act('cancelContract', { id: c.id }) : arm(cancelKey))}
+                  onClick={async () => { if (await confirm({ title: t('contracts.cancel_confirm'), body: t('confirm.cancel_contract_body'), action: t('contracts.cancel') })) act('cancelContract', { id: c.id }) }}
                 >
-                  {armed === cancelKey ? t('contracts.cancel_confirm') : t('contracts.cancel')}
+                  {t('contracts.cancel')}
                 </OutlineButton>
               )}
             </Card>
@@ -1288,28 +1310,28 @@ function LogsTab({ gang, t }) {
       onClick={() => setFilter(id)}
       className={`px-2.5 py-1 rounded-full text-[11px] font-medium cursor-pointer select-none border transition-colors ${
         filter === id
-          ? 'bg-white text-black border-white'
-          : 'bg-[#25262b] text-[#909296] border-[#373a40] hover:text-white'
+          ? 'bg-[var(--nex-accent)] text-[var(--nex-accent-ink)] border-[var(--nex-accent)]'
+          : 'bg-[var(--nex-surface)] text-[var(--nex-text-dim)] border-[var(--nex-border)] hover:text-[var(--nex-text-strong)]'
       }`}
     >
       {text}
     </span>
   )
   return (
-    <div className="flex flex-col gap-3">
+    <div className="flex min-h-full flex-col gap-4">
       <div className="flex items-center gap-1.5 flex-wrap px-1">
         {chip('all', t('logs.all'))}
         {kinds.map((k) => chip(k, label(k)))}
       </div>
-      {shown.length === 0 && <p className="px-1 text-[12px] text-[#909296]">{t('logs.empty')}</p>}
-      <div className="flex flex-col gap-1.5">
+      {shown.length === 0 && <p className="px-1 text-[12px] text-[var(--nex-text-dim)]">{t('logs.empty')}</p>}
+      <div className="flex min-h-0 flex-1 flex-col gap-1.5">
         {shown.map((l, i) => (
           <Card key={i} className="px-3 py-2 flex items-center gap-2.5">
-            <span className="text-[10px] font-semibold uppercase tracking-wide text-[#5c5f66] w-16 flex-shrink-0">
+            <span className="nex-surface-flat rounded-[var(--nex-radius)] border border-[var(--nex-border)] px-2 py-0.5 text-[11px] font-medium capitalize text-[var(--nex-text-dim)] w-[86px] text-center flex-shrink-0">
               {label(l.kind)}
             </span>
-            <span className="text-[12px] text-[#c1c2c5] flex-1">{l.text}</span>
-            <span className="text-[11px] text-[#5c5f66] tabular-nums flex-shrink-0">{timeAgo(l.t)}</span>
+            <span className="text-[12px] text-[var(--nex-text)] flex-1">{l.text}</span>
+            <span className="text-[11px] text-[var(--nex-text-faint)] tabular-nums flex-shrink-0">{timeAgo(l.t)}</span>
           </Card>
         ))}
       </div>
@@ -1345,14 +1367,14 @@ function RanksTab({ gang, t, busy, act }) {
   const valid = ranks.length >= 2 && ranks.every((r) => r.name.trim().length >= 2)
 
   return (
-    <div className="flex flex-col gap-3">
-      <p className="px-1 text-[12px] leading-relaxed text-[#909296]">{t('ranks.hint')}</p>
+    <div className="flex min-h-full flex-col gap-4">
+      <p className="px-1 text-[12px] leading-relaxed text-[var(--nex-text-dim)]">{t('ranks.hint')}</p>
       {ranks.map((r, i) => {
         const isBoss = i === ranks.length - 1
         return (
           <Card key={i} className="p-3 flex flex-col gap-2">
             <div className="flex items-center gap-2.5">
-              <span className="w-6 text-center text-[12px] font-semibold text-[#5c5f66] tabular-nums flex-shrink-0">
+              <span className="w-6 text-center text-[12px] font-semibold text-[var(--nex-text-faint)] tabular-nums flex-shrink-0">
                 {i + 1}
               </span>
               <TextInput
@@ -1362,7 +1384,7 @@ function RanksTab({ gang, t, busy, act }) {
                 placeholder={t('ranks.name_placeholder')}
                 className="w-44"
               />
-              {isBoss && <Icon name="crown" className="w-4 h-4 text-[#c1c2c5]" strokeWidth={1.75} />}
+              {isBoss && <Icon name="crown" className="w-4 h-4 text-[var(--nex-text)]" strokeWidth={1.75} />}
               <span className="flex-1" />
               {!isBoss && ranks.length > 2 && (
                 <OutlineButton small muted disabled={busy !== null} onClick={() => removeRank(i)}>
@@ -1379,8 +1401,8 @@ function RanksTab({ gang, t, busy, act }) {
                     onClick={isBoss ? undefined : () => togglePerm(i, key)}
                     className={`px-2 py-0.5 rounded-full text-[10.5px] font-medium select-none border transition-colors ${
                       on
-                        ? 'bg-white text-black border-white'
-                        : 'bg-[#141517] text-[#909296] border-[#373a40] hover:text-white'
+                        ? 'bg-[var(--nex-accent)] text-[var(--nex-accent-ink)] border-[var(--nex-accent)]'
+                        : 'bg-[var(--nex-bg)] text-[var(--nex-text-dim)] border-[var(--nex-border)] hover:text-[var(--nex-text-strong)]'
                     } ${isBoss ? 'opacity-60' : 'cursor-pointer'}`}
                   >
                     {t(`ranks.perm_${key}`)}
@@ -1404,7 +1426,7 @@ function RanksTab({ gang, t, busy, act }) {
   )
 }
 
-export default function GangPanel({ data, t, onClose, dispatch }) {
+export default function GangPanel({ data, t, onClose, dispatch, initialTab }) {
   const inGang = data.inGang
   const gang = data.gang
 
@@ -1439,7 +1461,8 @@ export default function GangPanel({ data, t, onClose, dispatch }) {
   // swaps and plays the entrance (same pattern as the rentals panel).
   // ?tab=<id> preselects a tab — dev/browser previews only; the CEF url has
   // no query string so in-game behavior is unchanged.
-  const urlTab = new URLSearchParams(window.location.search).get('tab')
+  // `initialTab` comes from the browser preview bar; ?tab=<id> still works.
+  const urlTab = initialTab || new URLSearchParams(window.location.search).get('tab')
   const firstTab = tabs.some((tab) => tab.id === urlTab) ? urlTab : tabs[0].id
   const [activeTab, setActiveTab] = useState(firstTab)
   const [shownTab, setShownTab] = useState(firstTab)
@@ -1472,7 +1495,6 @@ export default function GangPanel({ data, t, onClose, dispatch }) {
 
   const [busy, setBusy] = useState(null) // action name in flight
   const [error, setError] = useState(null)
-  const [armed, arm, clearArm] = useArm()
 
   // Errors auto-clear so the footer never shows a stale message.
   useEffect(() => {
@@ -1484,7 +1506,6 @@ export default function GangPanel({ data, t, onClose, dispatch }) {
   const act = async (name, payload) => {
     if (busy) return
     setError(null)
-    clearArm()
     setBusy(name)
     const res = await dispatch(name, payload)
     setBusy(null)
@@ -1494,19 +1515,28 @@ export default function GangPanel({ data, t, onClose, dispatch }) {
   }
 
   return (
-    <div className="pointer-events-auto absolute inset-0 flex items-center justify-center p-6">
-      <div
-        className="nex-panel-in relative w-[920px] max-w-full flex flex-col overflow-hidden rounded-[12px] border border-[#2c2e33] bg-[#1a1b1e] text-[#c1c2c5] shadow-[0_20px_60px_rgba(0,0,0,0.65)]"
-        style={{ height: 'min(620px, 90vh)' }}
-      >
-        {/* Header */}
-        <div className="flex items-center justify-between h-[56px] px-4 border-b border-[#2c2e33] bg-[#141517] flex-shrink-0">
+    // Fills the tablet screen; the device shell supplies the bezel and chrome.
+    <div className="pointer-events-auto h-full w-full">
+      <div className="relative flex h-full w-full flex-col overflow-hidden bg-[var(--nex-bg-alt)] text-[var(--nex-text)]">
+        {/* Burner CRT sweep — hidden by CSS under the other themes. */}
+        <div className="nex-sweep" />
+
+        {/* Header — sits above the content plane, so it carries the sheen and a
+            shadow that falls onto the body. */}
+        <div
+          className="nex-glass relative z-10 flex items-center justify-between h-[70px] px-6 flex-shrink-0 border-b border-[var(--nex-border)]"
+          style={{
+            backgroundColor: 'var(--nex-bg)',
+            backgroundImage: 'var(--nex-sheen)',
+            boxShadow: '0 1px 0 rgba(0,0,0,.35), 0 8px 20px -14px rgba(0,0,0,.7)',
+          }}
+        >
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-[8px] bg-[#25262b] border border-[#373a40] text-white">
+            <div className="flex h-8 w-8 items-center justify-center rounded-[var(--nex-radius)] bg-[var(--nex-surface)] border border-[var(--nex-border)] text-[var(--nex-text-strong)]">
               <Icon name="shield" className="w-[18px] h-[18px]" strokeWidth={1.75} />
             </div>
             <div className="flex flex-col leading-tight">
-              <span className="flex items-center gap-2 text-[14px] font-semibold text-white whitespace-nowrap">
+              <span className="flex items-center gap-2 text-[14px] font-semibold text-[var(--nex-text-strong)] whitespace-nowrap">
                 {inGang ? gang.name : t('title')}
                 {inGang && gang.color && (
                   <span
@@ -1515,23 +1545,26 @@ export default function GangPanel({ data, t, onClose, dispatch }) {
                   />
                 )}
               </span>
-              <span className="text-[11px] text-[#909296] whitespace-nowrap">
+              <span className="text-[11px] text-[var(--nex-text-dim)] whitespace-nowrap">
                 {inGang ? `[${gang.tag}] · ${gang.ranks[gang.myRank - 1] || ''}` : t('no_gang_title')}
               </span>
             </div>
           </div>
-          <div
-            onClick={onClose}
-            className="flex h-8 w-8 items-center justify-center rounded-[8px] text-[#909296] cursor-pointer hover:bg-[#25262b] hover:text-white transition-colors"
-          >
-            <Icon name="close" className="w-4 h-4" />
-          </div>
+          {/* No close button: ESC powers the tablet down. */}
         </div>
 
         {/* Body */}
         <div className="flex flex-1 min-h-0">
           {/* Sidebar */}
-          <div className="w-[212px] flex-shrink-0 flex flex-col border-r border-[#2c2e33] bg-[#141517] p-3">
+          {/* Sidebar sits a plane behind the content: darker base, its own
+              inner edge, and a shadow cast to the right. */}
+          <div
+            className="w-[264px] flex-shrink-0 flex flex-col p-3 border-r border-[var(--nex-border)]"
+            style={{
+              backgroundColor: 'var(--nex-bg)',
+              boxShadow: 'inset -1px 0 0 rgba(0,0,0,.28), 6px 0 18px -14px rgba(0,0,0,.75)',
+            }}
+          >
             <div className="flex flex-col gap-1">
               {tabs.map((tab) => (
                 <TabItem
@@ -1550,11 +1583,11 @@ export default function GangPanel({ data, t, onClose, dispatch }) {
           <div className="relative flex-1 flex flex-col min-w-0">
             <div
               key={shownTab}
-              className={`${tabAnim === 'out' ? 'nex-tab-out' : 'nex-tab-in'} flex-1 overflow-y-auto [scrollbar-gutter:stable] px-5 pt-5 pb-4 flex flex-col gap-3 min-h-0`}
+              className={`${tabAnim === 'out' ? 'nex-tab-out' : 'nex-tab-in'} flex-1 overflow-y-auto [scrollbar-gutter:stable] px-7 pt-6 pb-5 flex flex-col gap-4 min-h-0`}
             >
               {inGang && shownTab === 'dashboard' && <DashboardTab gang={gang} t={t} currency={data.currency} />}
               {inGang && shownTab === 'members' && (
-                <MembersTab gang={gang} t={t} busy={busy} act={act} armed={armed} arm={arm} />
+                <MembersTab gang={gang} t={t} busy={busy} act={act} />
               )}
               {inGang && shownTab === 'bank' && (
                 <BankTab gang={gang} t={t} busy={busy} act={act} currency={data.currency} />
@@ -1565,26 +1598,26 @@ export default function GangPanel({ data, t, onClose, dispatch }) {
                   t={t}
                   busy={busy}
                   act={act}
-                  armed={armed}
-                  arm={arm}
+                 
+                 
                   currency={data.currency}
                 />
               )}
               {inGang && shownTab === 'wars' && data.turf && (
-                <WarsTab turf={data.turf} t={t} busy={busy} act={act} armed={armed} arm={arm} />
+                <WarsTab turf={data.turf} t={t} busy={busy} act={act} />
               )}
               {inGang && shownTab === 'missions' && data.ops && (
-                <MissionsTab ops={data.ops} t={t} busy={busy} act={act} armed={armed} arm={arm} currency={data.currency} />
+                <MissionsTab ops={data.ops} t={t} busy={busy} act={act} currency={data.currency} />
               )}
               {inGang && shownTab === 'contracts' && data.ops && (
-                <ContractsTab ops={data.ops} t={t} busy={busy} act={act} armed={armed} arm={arm} currency={data.currency} />
+                <ContractsTab ops={data.ops} t={t} busy={busy} act={act} currency={data.currency} />
               )}
               {inGang && shownTab === 'logs' && <LogsTab gang={gang} t={t} />}
               {inGang && shownTab === 'ranks' && (
                 <RanksTab gang={gang} t={t} busy={busy} act={act} />
               )}
               {inGang && shownTab === 'settings' && (
-                <SettingsTab gang={gang} t={t} busy={busy} act={act} armed={armed} arm={arm} />
+                <SettingsTab gang={gang} t={t} busy={busy} act={act} />
               )}
               {!inGang && shownTab === 'create' && (
                 <CreateTab creation={data.creation} currency={data.currency} t={t} busy={busy} act={act} />
@@ -1595,13 +1628,13 @@ export default function GangPanel({ data, t, onClose, dispatch }) {
             </div>
 
             {/* Footer */}
-            <div className="flex items-center justify-between gap-3 px-5 py-3.5 border-t border-[#2c2e33]">
-              <span className="text-[13px] font-medium text-[#909296] tabular-nums">
+            <div className="flex items-center justify-between gap-3 px-5 py-3.5 border-t border-[var(--nex-surface-2)]">
+              <span className="text-[13px] font-medium text-[var(--nex-text-dim)] tabular-nums">
                 {inGang
                   ? `${gang.memberCount}/${gang.maxMembers} ${t('tabs.members').toLowerCase()} · ${gang.onlineCount} ${t('members.online').toLowerCase()}`
                   : ''}
               </span>
-              {error && <span className="nex-fade-in text-[13px] font-medium text-white text-right">{error}</span>}
+              {error && <span className="nex-fade-in text-[13px] font-medium text-[var(--nex-text-strong)] text-right">{error}</span>}
             </div>
           </div>
         </div>

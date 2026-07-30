@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { Icon, Card, PrimaryButton, OutlineButton, TextInput } from './controls.jsx'
+import { Icon, Card, PrimaryButton, OutlineButton, TextInput, Select } from './controls.jsx'
+import { useConfirm } from './confirm.jsx'
 
 const arr = (v) => (Array.isArray(v) ? v : [])
 
@@ -27,7 +28,7 @@ export function ColorPicker({ value, onChange }) {
     <div className="flex flex-col gap-2.5">
       <div className="flex items-center gap-2">
         <div
-          className="h-9 w-9 rounded-[8px] border border-[#373a40] flex-shrink-0"
+          className="h-9 w-9 rounded-[var(--nex-radius)] border border-[var(--nex-border)] flex-shrink-0"
           style={{ background: rgb(value) }}
         />
         <div className="flex items-center gap-1.5 flex-wrap">
@@ -35,7 +36,7 @@ export function ColorPicker({ value, onChange }) {
             <div
               key={i}
               onClick={() => onChange({ ...p })}
-              className="h-5 w-5 rounded-[5px] border border-black/40 cursor-pointer hover:scale-110 transition-transform"
+              className="h-5 w-5 rounded-[var(--nex-radius)] border border-black/40 cursor-pointer hover:scale-110 transition-transform"
               style={{ background: rgb(p) }}
             />
           ))}
@@ -43,7 +44,7 @@ export function ColorPicker({ value, onChange }) {
       </div>
       {['r', 'g', 'b'].map((ch) => (
         <div key={ch} className="flex items-center gap-2.5">
-          <span className="w-3 text-[11px] font-semibold uppercase text-[#909296]">{ch}</span>
+          <span className="w-3 text-[11px] font-semibold uppercase text-[var(--nex-text-dim)]">{ch}</span>
           <input
             type="range"
             min="0"
@@ -53,30 +54,15 @@ export function ColorPicker({ value, onChange }) {
             className="nex-slider flex-1"
             style={{ background: track(ch) }}
           />
-          <span className="w-8 text-right text-[12px] tabular-nums text-[#c1c2c5]">{value[ch]}</span>
+          <span className="w-8 text-right text-[12px] tabular-nums text-[var(--nex-text)]">{value[ch]}</span>
         </div>
       ))}
     </div>
   )
 }
 
-function useArm(ms = 3000) {
-  const [armed, setArmed] = useState(null)
-  const timer = useRef(null)
-  useEffect(() => () => clearTimeout(timer.current), [])
-  const arm = (key) => {
-    setArmed(key)
-    clearTimeout(timer.current)
-    timer.current = setTimeout(() => setArmed(null), ms)
-  }
-  const clear = () => {
-    clearTimeout(timer.current)
-    setArmed(null)
-  }
-  return [armed, arm, clear]
-}
-
 export default function AdminPanel({ data, t, onClose, dispatch, onData }) {
+  const confirm = useConfirm()
   const players = arr(data.players)
   const gangs = arr(data.gangs)
 
@@ -89,7 +75,6 @@ export default function AdminPanel({ data, t, onClose, dispatch, onData }) {
 
   const [busy, setBusy] = useState(null)
   const [error, setError] = useState(null)
-  const [armed, arm, clearArm] = useArm()
 
   useEffect(() => {
     if (!error) return
@@ -100,7 +85,6 @@ export default function AdminPanel({ data, t, onClose, dispatch, onData }) {
   const act = async (nuiName, payload) => {
     if (busy) return
     setError(null)
-    clearArm()
     setBusy(nuiName)
     const res = await dispatch(nuiName, payload)
     setBusy(null)
@@ -116,65 +100,61 @@ export default function AdminPanel({ data, t, onClose, dispatch, onData }) {
   const valid = target !== '' && name.trim().length >= 3 && tag.trim().length >= 2
 
   return (
-    <div className="pointer-events-auto absolute inset-0 flex items-center justify-center p-6">
-      <div className="nex-panel-in relative w-[560px] max-w-full flex flex-col overflow-hidden rounded-[12px] border border-[#2c2e33] bg-[#1a1b1e] text-[#c1c2c5] shadow-[0_20px_60px_rgba(0,0,0,0.65)]"
-        style={{ height: 'min(620px, 90vh)' }}
+    // Staff tools are narrow by nature, so they sit centred on the tablet
+    // screen rather than stretching a two-column layout across 1208px.
+    <div className="pointer-events-auto flex h-full w-full items-center justify-center p-6">
+      <div
+        className="nex-glass relative flex w-[620px] max-w-full flex-col overflow-hidden rounded-[var(--nex-radius-lg)] border border-[var(--nex-surface-2)] bg-[var(--nex-bg-alt)] text-[var(--nex-text)] shadow-[0_20px_60px_rgba(0,0,0,0.55)]"
+        style={{ height: 'min(660px, 100%)' }}
       >
         {/* Header */}
-        <div className="flex items-center justify-between h-[56px] px-4 border-b border-[#2c2e33] bg-[#141517] flex-shrink-0">
+        <div className="flex items-center justify-between h-[56px] px-4 border-b border-[var(--nex-surface-2)] bg-[var(--nex-bg)] flex-shrink-0">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-[8px] bg-[#25262b] border border-[#373a40] text-white">
+            <div className="flex h-8 w-8 items-center justify-center rounded-[var(--nex-radius)] bg-[var(--nex-surface)] border border-[var(--nex-border)] text-[var(--nex-text-strong)]">
               <Icon name="crown" className="w-[18px] h-[18px]" strokeWidth={1.75} />
             </div>
             <div className="flex flex-col leading-tight">
-              <span className="text-[14px] font-semibold text-white">{t('admin.title')}</span>
-              <span className="text-[11px] text-[#909296]">{t('admin.subtitle')}</span>
+              <span className="text-[14px] font-semibold text-[var(--nex-text-strong)]">{t('admin.title')}</span>
+              <span className="text-[11px] text-[var(--nex-text-dim)]">{t('admin.subtitle')}</span>
             </div>
           </div>
-          <div
-            onClick={onClose}
-            className="flex h-8 w-8 items-center justify-center rounded-[8px] text-[#909296] cursor-pointer hover:bg-[#25262b] hover:text-white transition-colors"
-          >
-            <Icon name="close" className="w-4 h-4" />
-          </div>
+          {/* No close button: ESC powers the tablet down. */}
         </div>
 
         {/* Body */}
         <div className="flex-1 min-h-0 overflow-y-auto [scrollbar-gutter:stable] px-5 pt-5 pb-4 flex flex-col gap-4">
           {/* Create */}
           <Card className="p-4 flex flex-col gap-3">
-            <span className="text-[13px] font-semibold text-white">{t('admin.create')}</span>
+            <span className="text-[13px] font-semibold text-[var(--nex-text-strong)]">{t('admin.create')}</span>
             <div className="flex flex-col gap-1.5">
-              <span className="text-[12px] font-medium text-[#909296]">{t('admin.player')}</span>
-              <select
+              <span className="text-[12px] font-medium text-[var(--nex-text-dim)]">{t('admin.player')}</span>
+              <Select
                 value={target}
-                onChange={(e) => setTarget(e.target.value)}
-                className="h-9 w-full rounded-[8px] border border-[#373a40] bg-[#25262b] px-2.5 text-[14px] text-white outline-none focus:border-[#909296]"
-              >
-                <option value="">{eligible.length === 0 ? t('admin.no_players') : '—'}</option>
-                {players.map((p) => (
-                  <option key={p.id} value={p.id} disabled={p.inGang}>
-                    [{p.id}] {p.name}
-                    {p.inGang ? ` — ${t('admin.player_in_gang')}` : ''}
-                  </option>
-                ))}
-              </select>
+                onChange={setTarget}
+                placeholder={eligible.length === 0 ? t('admin.no_players') : '—'}
+                options={players.map((p) => ({
+                  value: String(p.id),
+                  label: `[${p.id}] ${p.name}`,
+                  hint: p.inGang ? t('admin.player_in_gang') : undefined,
+                  disabled: p.inGang,
+                }))}
+              />
             </div>
             <div className="flex gap-3">
               <div className="flex flex-col gap-1.5 flex-1">
-                <span className="text-[12px] font-medium text-[#909296]">{t('admin.name_label')}</span>
+                <span className="text-[12px] font-medium text-[var(--nex-text-dim)]">{t('admin.name_label')}</span>
                 <TextInput value={name} onChange={setName} maxLength={24} placeholder={t('create.name_placeholder')} />
               </div>
               <div className="flex flex-col gap-1.5 w-28">
-                <span className="text-[12px] font-medium text-[#909296]">{t('admin.tag_label')}</span>
+                <span className="text-[12px] font-medium text-[var(--nex-text-dim)]">{t('admin.tag_label')}</span>
                 <TextInput value={tag} onChange={(v) => setTag(v.toUpperCase())} maxLength={5} placeholder={t('create.tag_placeholder')} />
               </div>
             </div>
             <div className="flex flex-col gap-1.5">
-              <span className="text-[12px] font-medium text-[#909296]">{t('admin.color_label')}</span>
+              <span className="text-[12px] font-medium text-[var(--nex-text-dim)]">{t('admin.color_label')}</span>
               <ColorPicker value={color} onChange={setColor} />
             </div>
-            <div className="flex justify-end border-t border-[#373a40] pt-3">
+            <div className="flex justify-end border-t border-[var(--nex-border)] pt-3">
               <PrimaryButton
                 small
                 disabled={!valid || busy !== null}
@@ -195,23 +175,22 @@ export default function AdminPanel({ data, t, onClose, dispatch, onData }) {
 
           {/* Existing gangs */}
           <div className="flex flex-col gap-2">
-            <span className="px-1 text-[11px] font-medium text-[#909296] uppercase tracking-wide">{t('admin.gangs')}</span>
-            {gangs.length === 0 && <p className="px-1 text-[12px] text-[#909296]">{t('admin.no_gangs')}</p>}
+            <span className="px-1 text-[12px] font-medium text-[var(--nex-text-dim)]">{t('admin.gangs')}</span>
+            {gangs.length === 0 && <p className="px-1 text-[12px] text-[var(--nex-text-dim)]">{t('admin.no_gangs')}</p>}
             {gangs.map((g) => {
               const isEditing = editing === g.id
-              const disbandKey = `disband:${g.id}`
               return (
                 <Card key={g.id} className="p-3 flex flex-col gap-2.5">
                   <div className="flex items-center gap-3">
                     <div
-                      className="h-6 w-6 rounded-[6px] border border-black/40 flex-shrink-0"
+                      className="h-6 w-6 rounded-[var(--nex-radius)] border border-black/40 flex-shrink-0"
                       style={{ background: rgb(g.color || PRESETS[0]) }}
                     />
                     <div className="flex flex-col min-w-0 flex-1 leading-tight">
-                      <span className="text-[14px] font-semibold text-white truncate">
-                        {g.name} <span className="text-[#909296] font-medium">[{g.tag}]</span>
+                      <span className="text-[14px] font-semibold text-[var(--nex-text-strong)] truncate">
+                        {g.name} <span className="text-[var(--nex-text-dim)] font-medium">[{g.tag}]</span>
                       </span>
-                      <span className="text-[12px] text-[#909296]">
+                      <span className="text-[12px] text-[var(--nex-text-dim)]">
                         {g.members} {t('admin.members')}
                       </span>
                     </div>
@@ -233,15 +212,21 @@ export default function AdminPanel({ data, t, onClose, dispatch, onData }) {
                     <OutlineButton
                       small
                       disabled={busy !== null}
-                      onClick={() =>
-                        armed === disbandKey ? act('adminDisband', { gangId: g.id }) : arm(disbandKey)
-                      }
+                      onClick={async () => {
+                        const ok = await confirm({
+                          title: `${t('admin.disband_confirm')} — ${g.name}`,
+                          body: t('confirm.admin_disband_body'),
+                          action: t('admin.disband'),
+                          danger: true,
+                        })
+                        if (ok) act('adminDisband', { gangId: g.id })
+                      }}
                     >
-                      {armed === disbandKey ? t('admin.disband_confirm') : t('admin.disband')}
+                      {t('admin.disband')}
                     </OutlineButton>
                   </div>
                   {isEditing && (
-                    <div className="flex flex-col gap-2.5 border-t border-[#373a40] pt-2.5">
+                    <div className="flex flex-col gap-2.5 border-t border-[var(--nex-border)] pt-2.5">
                       <ColorPicker value={editColor} onChange={setEditColor} />
                       <div className="flex justify-end">
                         <PrimaryButton
@@ -264,8 +249,8 @@ export default function AdminPanel({ data, t, onClose, dispatch, onData }) {
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-end gap-3 px-5 py-3 border-t border-[#2c2e33] flex-shrink-0 min-h-[44px]">
-          {error && <span className="nex-fade-in text-[13px] font-medium text-white text-right">{error}</span>}
+        <div className="flex items-center justify-end gap-3 px-5 py-3 border-t border-[var(--nex-surface-2)] flex-shrink-0 min-h-[44px]">
+          {error && <span className="nex-fade-in text-[13px] font-medium text-[var(--nex-text-strong)] text-right">{error}</span>}
         </div>
       </div>
     </div>

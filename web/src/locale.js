@@ -222,6 +222,20 @@ export const UI_DEFAULTS = {
     disband_confirm: 'Confirm disband',
     no_gangs: 'No gangs yet — create the first one above.',
   },
+  confirm: {
+    cancel: 'Cancel',
+    yes: 'Confirm',
+    // Bodies for the destructive dialogs that had no hint copy of their own.
+    kick_body: 'They lose access to the gang immediately and will need a new invite to come back.',
+    clear_body: 'Every strike on this member is removed. This cannot be undone.',
+    abandon_turf_body: 'Your claim on this turf is given up and the influence you built there is lost.',
+    abandon_mission_body: 'The job is forfeited with no payout, and your gang goes on cooldown.',
+    cancel_contract_body: 'The contract is pulled from the board and the escrowed reward returns to your bank.',
+    surrender_body: 'The war ends immediately and the other gang is recorded as the winner.',
+    withdraw_war_body: 'Your proposal is withdrawn. A cooldown applies before you can declare on them again.',
+    declare_body: 'They are asked to accept before the war starts. Kills inside turfs will begin to count.',
+    admin_disband_body: 'The gang, its members, bank, turfs and history are permanently removed.',
+  },
   errors: {
     already_in_gang: 'You are already in a gang',
     creation_disabled: 'Founding new gangs is disabled',
