@@ -23,6 +23,45 @@ Config.AdminCommand = 'gangadmin'
 Config.Tablet = {
     Enabled = true,
     Prop    = 'prop_cs_tablet',
+
+    -- Which skin the panel wears. All eight ship with the resource — this only
+    -- picks the one the UI renders, and every tab works the same in each.
+    --   'blacksite'  — dark tactical firmware. Amber on near-black, dense rows.
+    --                  The default.
+    --   'syndicate'  — frosted glass over a lit gradient. Rounded and airy.
+    --   'burner'     — stolen hardware. Green phosphor CRT with scanlines.
+    --   'vice'       — purple neon. Violet-black glass, hot magenta signage with
+    --                  a real bloom and a cold cyan reflection.
+    --   'money'      — black and gold. Obsidian and brushed brass, champagne
+    --                  accent, serif headings. A private bank, not a casino.
+    --   'broadsheet' — the light one. Warm off-white paper, ink-black serif and
+    --                  a deep navy accent. Calm and editorial.
+    --   'oldblood'   — oxblood and charcoal. Leather and brass, heavy and quiet,
+    --                  nothing glows.
+    --   'drydock'    — bead-blasted steel. Cold blue-grey glass with arc-light
+    --                  cyan readouts and chunky machined hardware.
+    Theme = 'blacksite',
+
+    -- Power-on / power-off sequences: a loading cogwheel with the device's own
+    -- startup and shutdown copy, styled to whichever Theme is set above. ESC
+    -- runs the shutdown (there is no close button — that is deliberate).
+    -- Set false for an instant open and close with no ceremony.
+    Boot = true,
+
+    -- Device PIN. When true, a character opening the tablet for the first time
+    -- is walked through setup and picks their own code; after that the tablet
+    -- asks for it on every open. The PIN is stored per CHARACTER (it survives
+    -- joining, leaving and disbanding gangs) and is checked on the SERVER — the
+    -- panel data is not sent until it matches, so a locked tablet really is
+    -- locked.
+    --
+    -- It is an in-character device code, not a credential: four digits, stored
+    -- as entered so staff can reset it with `gangs_pin_reset <serverId>`. Tell
+    -- players not to reuse a PIN that means anything to them in real life.
+    Lock            = false,
+    PinLength       = 4,   -- 4–8 digits
+    MaxPinFails     = 5,   -- wrong entries before the device locks out
+    LockoutSeconds  = 300, -- how long it stays locked out
 }
 
 -- ═══════════════════════════════════════════════════════════════════════════
@@ -269,8 +308,8 @@ Config.Turf = {
 
     -- Player-claimed turfs: a member with the `turf` rank permission (the
     -- boss by default) claims a new turf from the tablet, centered on where
-    -- they are standing. Claimed turfs persist in the KVP alongside the
-    -- configured zones and start owned by the claiming gang.
+    -- they are standing. Claimed turfs are stored in the database alongside
+    -- the configured zones and start owned by the claiming gang.
     Custom = {
         Enabled         = true,
         Radius          = 150.0, -- meters
