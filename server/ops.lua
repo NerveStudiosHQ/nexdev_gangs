@@ -1,40 +1,104 @@
 Ops = {}
 
-local KVP_OPS = 'nexdev_gangs:ops'
-
 local contracts       = {}
 local contractCounter = 0
+
+-- Missions, their cooldowns and the rotating offer board are deliberately not
+-- persisted: they are short-lived and a restart should hand out a fresh board.
 local missions        = {}
 local cooldowns       = {}
 local offers          = {}
 local offersAt        = 0
 
-local saveQueued = false
+-- Coalesced writes, same model as the gang and turf stores.
+local dirtyContracts   = {}
+local deletedContracts = {}
+local dirtyCounter     = false
+local flushQueued      = false
+
+local flush
+
 local function save()
-    if saveQueued then return end
-    saveQueued = true
+    if flushQueued then return end
+    flushQueued = true
     SetTimeout(500, function()
-        saveQueued = false
-        SetResourceKvp(KVP_OPS, json.encode({
-            contracts = contracts,
-            contractCounter = contractCounter,
-        }))
+        flushQueued = false
+        flush()
     end)
 end
 
-local function load()
-    local raw = GetResourceKvpString(KVP_OPS)
-    if not raw or raw == '' then return end
-    local ok, data = pcall(json.decode, raw)
-    if not ok or type(data) ~= 'table' then return end
-    if type(data.contracts) == 'table' then contracts = data.contracts end
-    if type(data.contractCounter) == 'number' then contractCounter = data.contractCounter end
+local function saveContract(id)
+    deletedContracts[id] = nil
+    dirtyContracts[id] = true
+    save()
 end
-load()
+
+local function deleteContract(id)
+    dirtyContracts[id] = nil
+    deletedContracts[id] = true
+    save()
+end
+
+local function saveCounter()
+    dirtyCounter = true
+    save()
+end
+
+function flush()
+    local dirty, deleted, counter = dirtyContracts, deletedContracts, dirtyCounter
+    dirtyContracts, deletedContracts, dirtyCounter = {}, {}, false
+
+    local q = {}
+    for id in pairs(deleted) do
+        q[#q + 1] = { query = 'DELETE FROM `nexdev_gangs_contracts` WHERE `id` = ?', values = { id } }
+    end
+    for id in pairs(dirty) do
+        local c = contracts[id]
+        -- Skip contracts whose gang is gone; their rows cascaded away with it.
+        if c and Gangs.Get(c.gangId) then
+            q[#q + 1] = {
+                query = 'INSERT INTO `nexdev_gangs_contracts` (`id`, `gang_id`, `placed_by`, '
+                     .. '`target_identifier`, `target_name`, `reward`, `reason`, `placed_at`, `expires_at`) '
+                     .. 'VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE '
+                     .. '`reward` = VALUES(`reward`), `expires_at` = VALUES(`expires_at`)',
+                values = {
+                    c.id, c.gangId, c.by, c.targetIdentifier, c.targetName,
+                    c.reward, c.reason, c.placedAt, c.expiresAt,
+                },
+            }
+        end
+    end
+    if counter then
+        q[#q + 1] = DB.CounterQuery('contract', contractCounter)
+    end
+
+    if not DB.Transaction(q) then
+        for k in pairs(dirty) do dirtyContracts[k] = true end
+        for k in pairs(deleted) do deletedContracts[k] = true end
+        if counter then dirtyCounter = true end
+    end
+end
+
+DB.OnLoad(function()
+    for _, r in ipairs(MySQL.query.await('SELECT * FROM `nexdev_gangs_contracts`') or {}) do
+        contracts[r.id] = {
+            id               = r.id,
+            gangId           = r.gang_id,
+            by               = r.placed_by,
+            targetIdentifier = r.target_identifier,
+            targetName       = r.target_name,
+            reward           = r.reward,
+            reason           = r.reason,
+            placedAt         = r.placed_at,
+            expiresAt        = r.expires_at,
+        }
+    end
+    contractCounter = DB.LoadCounters().contract or 0
+end)
 
 AddEventHandler('onResourceStop', function(res)
     if res ~= GetCurrentResourceName() then return end
-    SetResourceKvp(KVP_OPS, json.encode({ contracts = contracts, contractCounter = contractCounter }))
+    if DB.Ready() then flush() end
 end)
 
 local function typeById(id)
@@ -273,7 +337,8 @@ Callback.Register('ops:placeContract', function(src, payload)
     Gangs.BankAdd(gangId, -reward, 'contract_escrow', Bridge.GetCharName(src))
     Gangs.Log(gangId, 'contract', ('%s placed a %s%d contract on %s'):format(
         Bridge.GetCharName(src), Config.CurrencySymbol, reward, contracts[id].targetName))
-    save()
+    saveContract(id)
+    saveCounter()
     Gangs.PushRefresh(gangId)
     return { ok = true, data = Gangs.PayloadFor(src) }
 end)
@@ -289,9 +354,9 @@ Callback.Register('ops:cancelContract', function(src, payload)
     local c = contracts[payload.id]
     if not c or c.gangId ~= gangId then return { ok = false, error = 'bad_request' } end
     contracts[payload.id] = nil
+    deleteContract(payload.id)
     Gangs.BankAdd(gangId, c.reward, 'contract_refund', nil)
     Gangs.Log(gangId, 'contract', ('Contract on %s cancelled'):format(c.targetName))
-    save()
     Gangs.PushRefresh(gangId)
     return { ok = true, data = Gangs.PayloadFor(src) }
 end)
@@ -312,6 +377,7 @@ AddEventHandler('nexdev_gangs:server:warDeath', function(killerId)
     for id, c in pairs(contracts) do
         if c.targetIdentifier == victimIdentifier then
             contracts[id] = nil
+            deleteContract(id)
             local killerName = Bridge.GetCharName(killerId)
             Gangs.BankAdd(killerGang, c.reward, 'contract', killerName)
             Gangs.AddRep(killerGang, Config.Contracts.Rep)
@@ -324,7 +390,6 @@ AddEventHandler('nexdev_gangs:server:warDeath', function(killerId)
                 Gangs.Log(c.gangId, 'contract', ('Your contract on %s was fulfilled'):format(c.targetName))
                 Gangs.NotifyGang(c.gangId, ('Your contract on %s has been fulfilled'):format(c.targetName), 'info')
             end
-            save()
             Gangs.PushRefresh(killerGang)
             break
         end
@@ -335,36 +400,42 @@ function Ops.OnGangRemoved(gangId)
     if missions[gangId] then clearMission(missions[gangId], false) end
     cooldowns[gangId] = nil
     for id, c in pairs(contracts) do
-        if c.gangId == gangId then contracts[id] = nil end
+        -- The rows themselves cascade with the gang; just drop any queued write
+        -- so a pending flush cannot try to re-insert one.
+        if c.gangId == gangId then
+            contracts[id] = nil
+            dirtyContracts[id] = nil
+        end
     end
-    save()
 end
 
 CreateThread(function()
     while true do
         Wait(30000)
-        local now = os.time()
+        if DB.Ready() then
+            local now = os.time()
 
-        if now - offersAt >= Config.Missions.OfferRotate then
-            genOffers()
-        end
-
-        for gangId, m in pairs(missions) do
-            if now > m.deadline then
-                clearMission(m, true)
-                Gangs.PushRefresh(gangId)
+            if now - offersAt >= Config.Missions.OfferRotate then
+                genOffers()
             end
-        end
 
-        for id, c in pairs(contracts) do
-            if now > c.expiresAt then
-                contracts[id] = nil
-                if Gangs.Get(c.gangId) then
-                    Gangs.BankAdd(c.gangId, c.reward, 'contract_refund', nil)
-                    Gangs.Log(c.gangId, 'contract', ('Contract on %s expired — refunded'):format(c.targetName))
-                    Gangs.PushRefresh(c.gangId)
+            for gangId, m in pairs(missions) do
+                if now > m.deadline then
+                    clearMission(m, true)
+                    Gangs.PushRefresh(gangId)
                 end
-                save()
+            end
+
+            for id, c in pairs(contracts) do
+                if now > c.expiresAt then
+                    contracts[id] = nil
+                    deleteContract(id)
+                    if Gangs.Get(c.gangId) then
+                        Gangs.BankAdd(c.gangId, c.reward, 'contract_refund', nil)
+                        Gangs.Log(c.gangId, 'contract', ('Contract on %s expired — refunded'):format(c.targetName))
+                        Gangs.PushRefresh(c.gangId)
+                    end
+                end
             end
         end
     end

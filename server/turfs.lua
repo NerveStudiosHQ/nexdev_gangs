@@ -22,49 +22,175 @@ local function rebuildZones()
     for _, z in ipairs(customZones) do zones[#zones + 1] = z end
 end
 
-local KVP_TURFS = 'nexdev_gangs:turfs'
+rebuildZones()
 
-local saveQueued = false
+-- Owner of each zone as of the last capture check, so a change of hands is only
+-- announced once. Seeded from stored influence when the data loads — seeding it
+-- empty would re-announce every held turf on the next tick after a restart.
+local prevOwner = {}
+
+-- Same coalescing model as the gang store: mark what changed, flush it 500ms
+-- later in one transaction. See server/gangs.lua for the full rationale.
+local dirtyInfluence = {} -- [zoneId]  = true → rewrite that zone's rows
+local dirtyWars      = {} -- [warId]   = true → upsert
+local deletedWars    = {} -- [warId]   = true → delete
+local dirtyCooldowns = {} -- [pairKey] = true → upsert, or delete once it is gone
+local dirtyZones     = {} -- [zoneId]  = true → upsert a claimed turf
+local deletedZones   = {} -- [zoneId]  = true → delete it and its influence
+local dirtyCounters  = {} -- [name]    = true
+local flushQueued    = false
+
+local flush
+
 local function save()
-    if saveQueued then return end
-    saveQueued = true
+    if flushQueued then return end
+    flushQueued = true
     SetTimeout(500, function()
-        saveQueued = false
-        SetResourceKvp(KVP_TURFS, json.encode({
-            influence     = influence,
-            wars          = wars,
-            cooldowns     = cooldowns,
-            warCounter    = warCounter,
-            customZones   = customZones,
-            customCounter = customCounter,
-        }))
+        flushQueued = false
+        flush()
     end)
 end
 
-local function load()
-    local raw = GetResourceKvpString(KVP_TURFS)
-    if not raw or raw == '' then return end
-    local ok, data = pcall(json.decode, raw)
-    if not ok or type(data) ~= 'table' then
-        print('^1[nexdev_gangs] Stored turf data could not be parsed — starting empty^0')
-        return
-    end
-    if type(data.influence) == 'table' then influence = data.influence end
-    if type(data.wars) == 'table' then wars = data.wars end
-    if type(data.cooldowns) == 'table' then cooldowns = data.cooldowns end
-    if type(data.warCounter) == 'number' then warCounter = data.warCounter end
-    if type(data.customZones) == 'table' then customZones = data.customZones end
-    if type(data.customCounter) == 'number' then customCounter = data.customCounter end
+local function saveInfluence(zoneId) dirtyInfluence[zoneId] = true save() end
+local function saveWar(warId)        dirtyWars[warId] = true        save() end
+local function saveCooldown(key)     dirtyCooldowns[key] = true     save() end
+local function saveCounter(name)     dirtyCounters[name] = true     save() end
+
+local function deleteWar(warId)
+    dirtyWars[warId] = nil
+    deletedWars[warId] = true
+    save()
 end
-load()
-rebuildZones()
+
+local function saveZone(zoneId)
+    deletedZones[zoneId] = nil
+    dirtyZones[zoneId] = true
+    save()
+end
+
+local function deleteZone(zoneId)
+    dirtyZones[zoneId] = nil
+    dirtyInfluence[zoneId] = nil
+    deletedZones[zoneId] = true
+    save()
+end
+
+local function customZoneById(zoneId)
+    for _, z in ipairs(customZones) do
+        if z.id == zoneId then return z end
+    end
+    return nil
+end
+
+--- Every row below points at a gang, so rows for gangs that no longer exist are
+--- skipped rather than left to trip a foreign key and abort the whole flush.
+--- Their stored rows are already gone: deleting a gang cascades to them.
+local function buildFlush(infSet, warSet, warDel, cdSet, zoneSet, zoneDel, counterSet)
+    local q = {}
+
+    for warId in pairs(warDel) do
+        q[#q + 1] = { query = 'DELETE FROM `nexdev_gangs_wars` WHERE `id` = ?', values = { warId } }
+    end
+    for zoneId in pairs(zoneDel) do
+        q[#q + 1] = { query = 'DELETE FROM `nexdev_gangs_turf_zones` WHERE `id` = ?', values = { zoneId } }
+        q[#q + 1] = { query = 'DELETE FROM `nexdev_gangs_turf_influence` WHERE `zone_id` = ?', values = { zoneId } }
+    end
+
+    for zoneId in pairs(zoneSet) do
+        local z = customZoneById(zoneId)
+        if z and Gangs.Get(z.createdBy) then
+            q[#q + 1] = {
+                query = 'INSERT INTO `nexdev_gangs_turf_zones` (`id`, `label`, `x`, `y`, `z`, `radius`, '
+                     .. '`created_by`) VALUES (?, ?, ?, ?, ?, ?, ?) ON DUPLICATE KEY UPDATE '
+                     .. '`label` = VALUES(`label`), `radius` = VALUES(`radius`)',
+                values = { z.id, z.label, z.coords.x, z.coords.y, z.coords.z, z.radius, z.createdBy },
+            }
+        end
+    end
+
+    for zoneId in pairs(infSet) do
+        q[#q + 1] = {
+            query = 'DELETE FROM `nexdev_gangs_turf_influence` WHERE `zone_id` = ?',
+            values = { zoneId },
+        }
+        for gangId, pts in pairs(influence[zoneId] or {}) do
+            if Gangs.Get(gangId) then
+                q[#q + 1] = {
+                    query = 'INSERT INTO `nexdev_gangs_turf_influence` (`zone_id`, `gang_id`, `points`) '
+                         .. 'VALUES (?, ?, ?)',
+                    values = { zoneId, gangId, pts },
+                }
+            end
+        end
+    end
+
+    for warId in pairs(warSet) do
+        local war = wars[warId]
+        if war and Gangs.Get(war.attacker) and Gangs.Get(war.defender) then
+            q[#q + 1] = {
+                query = 'INSERT INTO `nexdev_gangs_wars` (`id`, `attacker`, `defender`, `state`, '
+                     .. '`proposed_by`, `proposed_at`, `started_at`, `ends_at`, `attacker_kills`, '
+                     .. '`defender_kills`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) '
+                     .. 'ON DUPLICATE KEY UPDATE `state` = VALUES(`state`), '
+                     .. '`started_at` = VALUES(`started_at`), `ends_at` = VALUES(`ends_at`), '
+                     .. '`attacker_kills` = VALUES(`attacker_kills`), '
+                     .. '`defender_kills` = VALUES(`defender_kills`)',
+                values = {
+                    war.id, war.attacker, war.defender, war.state, war.proposedBy,
+                    war.proposedAt, war.startedAt, war.endsAt,
+                    war.kills[war.attacker] or 0, war.kills[war.defender] or 0,
+                },
+            }
+        end
+    end
+
+    for key in pairs(cdSet) do
+        local until_t = cooldowns[key]
+        if not until_t then
+            q[#q + 1] = {
+                query = 'DELETE FROM `nexdev_gangs_war_cooldowns` WHERE `pair_key` = ?',
+                values = { key },
+            }
+        else
+            local a, b = key:match('^(.-)|(.*)$')
+            if a and Gangs.Get(a) and Gangs.Get(b) then
+                q[#q + 1] = {
+                    query = 'INSERT INTO `nexdev_gangs_war_cooldowns` (`pair_key`, `gang_a`, `gang_b`, '
+                         .. '`until_t`) VALUES (?, ?, ?, ?) ON DUPLICATE KEY UPDATE `until_t` = VALUES(`until_t`)',
+                    values = { key, a, b, until_t },
+                }
+            end
+        end
+    end
+
+    for name in pairs(counterSet) do
+        q[#q + 1] = DB.CounterQuery(name, name == 'war' and warCounter or customCounter)
+    end
+
+    return q
+end
+
+function flush()
+    local infSet, warSet, warDel = dirtyInfluence, dirtyWars, deletedWars
+    local cdSet, zoneSet, zoneDel, counterSet = dirtyCooldowns, dirtyZones, deletedZones, dirtyCounters
+    dirtyInfluence, dirtyWars, deletedWars = {}, {}, {}
+    dirtyCooldowns, dirtyZones, deletedZones, dirtyCounters = {}, {}, {}, {}
+
+    local q = buildFlush(infSet, warSet, warDel, cdSet, zoneSet, zoneDel, counterSet)
+    if not DB.Transaction(q) then
+        for k in pairs(infSet) do dirtyInfluence[k] = true end
+        for k in pairs(warSet) do dirtyWars[k] = true end
+        for k in pairs(warDel) do deletedWars[k] = true end
+        for k in pairs(cdSet) do dirtyCooldowns[k] = true end
+        for k in pairs(zoneSet) do dirtyZones[k] = true end
+        for k in pairs(zoneDel) do deletedZones[k] = true end
+        for k in pairs(counterSet) do dirtyCounters[k] = true end
+    end
+end
 
 AddEventHandler('onResourceStop', function(res)
     if res ~= GetCurrentResourceName() then return end
-    SetResourceKvp(KVP_TURFS, json.encode({
-        influence = influence, wars = wars, cooldowns = cooldowns, warCounter = warCounter,
-        customZones = customZones, customCounter = customCounter,
-    }))
+    if DB.Ready() then flush() end
 end)
 
 local function pairKey(a, b)
@@ -88,6 +214,49 @@ local function ownerOf(zoneId)
     end
     return bestGang, bestPts
 end
+
+DB.OnLoad(function()
+    for _, r in ipairs(MySQL.query.await('SELECT * FROM `nexdev_gangs_turf_zones`') or {}) do
+        customZones[#customZones + 1] = {
+            id        = r.id,
+            label     = r.label,
+            coords    = { x = r.x, y = r.y, z = r.z },
+            radius    = r.radius,
+            custom    = true,
+            createdBy = r.created_by,
+        }
+    end
+
+    for _, r in ipairs(MySQL.query.await('SELECT * FROM `nexdev_gangs_turf_influence`') or {}) do
+        influence[r.zone_id] = influence[r.zone_id] or {}
+        influence[r.zone_id][r.gang_id] = r.points
+    end
+
+    for _, r in ipairs(MySQL.query.await('SELECT * FROM `nexdev_gangs_wars`') or {}) do
+        wars[r.id] = {
+            id         = r.id,
+            attacker   = r.attacker,
+            defender   = r.defender,
+            state      = r.state,
+            proposedBy = r.proposed_by,
+            proposedAt = r.proposed_at,
+            startedAt  = r.started_at,
+            endsAt     = r.ends_at,
+            kills      = { [r.attacker] = r.attacker_kills, [r.defender] = r.defender_kills },
+        }
+    end
+
+    for _, r in ipairs(MySQL.query.await('SELECT * FROM `nexdev_gangs_war_cooldowns`') or {}) do
+        cooldowns[r.pair_key] = r.until_t
+    end
+
+    local counters = DB.LoadCounters()
+    warCounter    = counters.war or 0
+    customCounter = counters.turf or 0
+
+    rebuildZones()
+    for _, z in ipairs(zones) do prevOwner[z.id] = ownerOf(z.id) end
+end)
 
 local function warBetween(a, b)
     for _, war in pairs(wars) do
@@ -292,7 +461,9 @@ Callback.Register('turf:create', function(src, payload)
     customZones[#customZones + 1] = zone
     rebuildZones()
     influence[zone.id] = { [myGang] = Config.Turf.MinOwnInfluence }
-    save()
+    saveZone(zone.id)
+    saveInfluence(zone.id)
+    saveCounter('turf')
     broadcastMap()
     Gangs.PushRefresh(myGang)
     Util.Debug(('turf claimed: %s (%s) by %s'):format(zone.id, label, myGang))
@@ -314,7 +485,7 @@ Callback.Register('turf:remove', function(src, payload)
             table.remove(customZones, i)
             influence[z.id] = nil
             rebuildZones()
-            save()
+            deleteZone(z.id)
             broadcastMap()
             Gangs.PushRefresh(myGang)
             Util.Debug(('turf abandoned: %s by %s'):format(z.id, myGang))
@@ -339,7 +510,7 @@ RegisterCommand('gangs_turf_delete', function(source, args)
             table.remove(customZones, i)
             influence[z.id] = nil
             rebuildZones()
-            save()
+            deleteZone(z.id)
             broadcastMap()
             print(('removed %s'):format(z.id))
             return
@@ -349,9 +520,11 @@ RegisterCommand('gangs_turf_delete', function(source, args)
 end, true)
 
 local function endWar(war, message)
+    local key = pairKey(war.attacker, war.defender)
     wars[war.id] = nil
-    cooldowns[pairKey(war.attacker, war.defender)] = os.time() + Config.Turf.War.CooldownMinutes * 60
-    save()
+    cooldowns[key] = os.time() + Config.Turf.War.CooldownMinutes * 60
+    deleteWar(war.id)
+    saveCooldown(key)
     Gangs.NotifyGang(war.attacker, message, 'info')
     Gangs.NotifyGang(war.defender, message, 'info')
     Gangs.PushRefresh(war.attacker)
@@ -392,7 +565,8 @@ Callback.Register('turf:proposeWar', function(src, payload)
         id = id, attacker = myGang, defender = target, state = 'proposed',
         proposedBy = Bridge.GetCharName(src), proposedAt = os.time(), kills = {},
     }
-    save()
+    saveWar(id)
+    saveCounter('war')
 
     local me = Gangs.Get(myGang)
     Gangs.NotifyGang(target, ('%s [%s] has proposed a war — respond on your tablet'):format(me.name, me.tag),
@@ -423,16 +597,18 @@ Callback.Register('turf:respondWar', function(src, payload)
         war.startedAt = os.time()
         local dur = Config.Turf.War.DurationMinutes
         war.endsAt = dur > 0 and (os.time() + dur * 60) or nil
-        save()
+        saveWar(war.id)
         local msg = ('WAR: %s vs %s — kills in turfs count'):format(ga.name, gd.name)
         Gangs.NotifyGang(war.attacker, msg, 'error')
         Gangs.NotifyGang(war.defender, msg, 'error')
         Gangs.PushRefresh(war.attacker)
         Gangs.PushRefresh(war.defender)
     else
+        local key = pairKey(war.attacker, war.defender)
         wars[war.id] = nil
-        cooldowns[pairKey(war.attacker, war.defender)] = os.time() + Config.Turf.War.CooldownMinutes * 60
-        save()
+        cooldowns[key] = os.time() + Config.Turf.War.CooldownMinutes * 60
+        deleteWar(war.id)
+        saveCooldown(key)
         Gangs.NotifyGang(war.attacker, ('%s declined your war proposal'):format(gd.name), 'info', 'war')
         Gangs.PushRefresh(war.attacker)
         Gangs.PushRefresh(war.defender)
@@ -453,7 +629,7 @@ Callback.Register('turf:cancelWar', function(src, payload)
         return { ok = false, error = 'war_gone' }
     end
     wars[war.id] = nil
-    save()
+    deleteWar(war.id)
     Gangs.PushRefresh(war.attacker)
     Gangs.PushRefresh(war.defender)
     return { ok = true, data = Gangs.PayloadFor(src) }
@@ -509,12 +685,13 @@ RegisterNetEvent('nexdev_gangs:server:warDeath', function(killerId)
                 inf[killerGang] = math.min(Config.Turf.MaxInfluence, (inf[killerGang] or 0) + k)
                 local rest = (inf[victimGang] or 0) - k
                 inf[victimGang] = rest > 0 and rest or nil
+                saveInfluence(z.id)
                 broadcastMap()
                 break
             end
         end
     end
-    save()
+    saveWar(war.id)
     Util.Debug(('war kill: %d (%s) killed %d (%s)'):format(killerId, killerGang, src, victimGang))
 end)
 
@@ -533,7 +710,7 @@ local function tick()
     end
     for _, war in ipairs(expired) do
         wars[war.id] = nil
-        save()
+        deleteWar(war.id)
         local gd = Gangs.Get(war.defender)
         Gangs.NotifyGang(war.attacker,
             ('Your war proposal to %s expired'):format(gd and gd.name or 'Unknown'), 'info', 'war')
@@ -562,10 +739,10 @@ local function tick()
         end
     end
 
-    local changed = false
     for _, z in ipairs(zones) do
         local here = present[z.id]
         local owner = ownerOf(z.id)
+        local changed = false
         if here then
             local inf = influence[z.id] or {}
             influence[z.id] = inf
@@ -595,14 +772,11 @@ local function tick()
             end
             if next(inf) == nil then influence[z.id] = nil end
         end
+        if changed then saveInfluence(z.id) end
     end
 
-    if changed then save() end
     broadcastMap()
 end
-
-local prevOwner = {}
-for _, z in ipairs(zones) do prevOwner[z.id] = ownerOf(z.id) end
 
 local function captureCheck()
     for _, z in ipairs(zones) do
@@ -646,9 +820,11 @@ end
 CreateThread(function()
     while true do
         Wait(Config.Turf.TickSeconds * 1000)
-        tick()
-        captureCheck()
-        incomeTick()
+        if DB.Ready() then
+            tick()
+            captureCheck()
+            incomeTick()
+        end
     end
 end)
 
@@ -657,6 +833,10 @@ function Turfs.OnGangRemoved(gangId)
     for _, z in ipairs(customZones) do
         if z.createdBy == gangId then
             influence[z.id] = nil
+            -- The zone row itself cascades with the gang, but influence rows are
+            -- keyed on a zone id that may not be a claimed turf, so they have no
+            -- foreign key and have to go explicitly.
+            deleteZone(z.id)
         else
             kept[#kept + 1] = z
         end
@@ -682,6 +862,6 @@ function Turfs.OnGangRemoved(gangId)
         Gangs.NotifyGang(otherId, 'Your war is over — the other gang no longer exists', 'info')
         Gangs.PushRefresh(otherId)
     end
-    save()
+    -- Wars, cooldowns and the gang's own influence rows cascade with the gang.
     broadcastMap()
 end
