@@ -1,13 +1,5 @@
-// The three tablet skins from the design doc, expressed as CSS custom
-// properties. Every screen is written once against these tokens, so switching
-// Config.Tablet.Theme reskins the whole panel without forking the components.
-//
-// CEF 103 note: custom properties, rgba(), clip-path and -webkit-backdrop-filter
-// are all safe. Deliberately avoided: :has(), CSS nesting, color-mix(), oklch().
-
 export const THEMES = {
-  // ── 1A · BLACKSITE OS ────────────────────────────────────────────────────
-  // Tactical firmware. Amber on near-black, tight radii, monospace readouts.
+
   blacksite: {
     label: 'Blacksite OS',
     mono: true,
@@ -61,8 +53,6 @@ export const THEMES = {
     },
   },
 
-  // ── 1B · SYNDICATE ───────────────────────────────────────────────────────
-  // Frosted glass over a lit gradient. Rounded, airy, consumer-OS.
   syndicate: {
     label: 'Syndicate',
     mono: false,
@@ -118,8 +108,6 @@ export const THEMES = {
     },
   },
 
-  // ── 1C · BURNER ──────────────────────────────────────────────────────────
-  // Stolen hardware. Green phosphor CRT, scanlines, everything monospace.
   burner: {
     label: 'Burner',
     mono: true,
@@ -173,7 +161,6 @@ export const THEMES = {
     },
   },
 
-  // A violet-anodized tablet whose black glass holds a rain-slick night city: deep violet-black planes, hot magenta signage with a real bloom, electric purple and a cold cyan reflection pooling in the wash.
   vice: {
     label: 'Vice Neon',
     mono: false,
@@ -226,7 +213,6 @@ export const THEMES = {
     },
   },
 
-  // A cartel that stopped needing to prove anything — obsidian glass in a brushed-brass rail, champagne gold used like ink on a private bank's statement, heavy and quiet.
   money: {
     label: 'Money',
     mono: false,
@@ -279,7 +265,6 @@ export const THEMES = {
     },
   },
 
-  // The crew that runs like a private bank — warm off-white paper under glass, ink-black serif headings and one deep navy accent, so the tablet reads as a quiet editorial notebook rather than a hacker toy.
   broadsheet: {
     label: 'Broadsheet',
     mono: false,
@@ -332,7 +317,6 @@ export const THEMES = {
     },
   },
 
-  // A hundred-year-old crime family's ledger rendered as hardware: oxblood leather and warm charcoal behind a brass rail, heavy and quiet, where nothing glows because nothing needs to announce itself.
   oldblood: {
     label: 'Old Blood',
     mono: false,
@@ -385,7 +369,6 @@ export const THEMES = {
     },
   },
 
-  // A bead-blasted steel dockyard terminal — cold blue-grey glass, arc-light cyan readouts, chunky machined hardware — the ruggedised unit the crew running the port actually carries in the rain.
   drydock: {
     label: 'Drydock',
     mono: false,
@@ -445,7 +428,6 @@ export function resolveTheme(name) {
   return THEMES[name] ? name : DEFAULT_THEME
 }
 
-/** Applies a skin's custom properties to an element (the panel root). */
 export function themeStyle(name) {
   return THEMES[resolveTheme(name)].vars
 }

@@ -1,14 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
 
-// Power-on and power-off sequences. Same component both ways — only the copy,
-// the direction of the progress bar and the ending differ — so the tablet feels
-// like one device booting and halting rather than two unrelated screens.
-
-/**
- * Procedurally generated gear outline: alternating tip and root arcs around the
- * circle, so the teeth are real geometry that mesh correctly rather than a
- * decorative cog glyph.
- */
 function gearPath(tipR, rootR, teeth) {
   const step = (Math.PI * 2) / teeth
   const tipHalf = step * 0.17
@@ -24,7 +15,6 @@ function gearPath(tipR, rootR, teeth) {
   return 'M' + pts.map(([x, y]) => `${x.toFixed(2)},${y.toFixed(2)}`).join('L') + 'Z'
 }
 
-/** One gear, rotating about its own centre. */
 function Gear({ teeth, tipR, rootR, hubR, spokes, seconds, reverse, dx = 0, dy = 0, width }) {
   const d = useMemo(() => gearPath(tipR, rootR, teeth), [tipR, rootR, teeth])
   return (
@@ -39,7 +29,7 @@ function Gear({ teeth, tipR, rootR, hubR, spokes, seconds, reverse, dx = 0, dy =
       >
         <path d={d} fill="none" stroke="currentColor" strokeWidth={width} strokeLinejoin="round" />
         <circle cx="0" cy="0" r={hubR} fill="none" stroke="currentColor" strokeWidth={width} />
-        {/* Spokes make the rotation legible — a plain ring reads as static. */}
+
         {Array.from({ length: spokes }).map((_, i) => {
           const a = (i / spokes) * Math.PI * 2
           return (
@@ -60,11 +50,6 @@ function Gear({ teeth, tipR, rootR, hubR, spokes, seconds, reverse, dx = 0, dy =
   )
 }
 
-/**
- * Blacksite runs a meshing pair. The small gear carries 9 teeth to the large
- * gear's 14, so its period is 9/14 of the large one — the ratio a real gear
- * train would turn at, which is what stops it looking like two loose spinners.
- */
 function GearRig({ theme }) {
   if (theme === 'blacksite') {
     const BIG = 5.4
@@ -97,8 +82,6 @@ function GearRig({ theme }) {
     )
   }
 
-  // Vice: the gear as a bent neon tube — a soft wide stroke under a hot thin
-  // one, inside a bloom, with a dashed tube ring counter-rotating behind it.
   if (theme === 'vice') {
     return (
       <svg viewBox="-56 -56 112 112" width="134" height="134" style={{ color: 'var(--nex-accent)' }}>
@@ -110,7 +93,7 @@ function GearRig({ theme }) {
             strokeDasharray="3 11" strokeLinecap="round"
             style={{ animationDuration: '9s', animationDirection: 'reverse', transformOrigin: '0px 0px' }}
           />
-          {/* Tube glass, then the filament inside it. */}
+
           <g opacity="0.34">
             <Gear teeth={12} tipR={34} rootR={26} hubR={9} spokes={4} seconds={5.6} width={6} />
           </g>
@@ -120,8 +103,6 @@ function GearRig({ theme }) {
     )
   }
 
-  // Money: a watch movement. A slow heavy wheel inside a fine-toothed brass
-  // ring turning the other way — unhurried on purpose.
   if (theme === 'money') {
     return (
       <svg viewBox="-58 -58 116 116" width="134" height="134" style={{ color: 'var(--nex-accent)' }}>
@@ -132,21 +113,17 @@ function GearRig({ theme }) {
     )
   }
 
-  // Broadsheet: press rollers. Two fine-line gears stacked and meshing, drawn
-  // like a compass diagram rather than a machine.
   if (theme === 'broadsheet') {
     return (
       <svg viewBox="-40 -60 80 120" width="112" height="150" style={{ color: 'var(--nex-accent)' }}>
         <Gear teeth={13} tipR={27} rootR={20} hubR={6} spokes={0} seconds={7} dy={-28} width={1.2} />
         <Gear teeth={13} tipR={27} rootR={20} hubR={6} spokes={0} seconds={7} reverse dy={28} width={1.2} />
-        {/* The sheet passing between them. */}
+
         <line x1="-34" y1="0" x2="34" y2="0" stroke="currentColor" strokeWidth="1" opacity="0.32" />
       </svg>
     )
   }
 
-  // Old Blood: one heavy wheel and a ratchet pawl that does NOT turn — it just
-  // rests on the teeth. Nothing here glows.
   if (theme === 'oldblood') {
     return (
       <svg viewBox="-52 -52 104 104" width="126" height="126" style={{ color: 'var(--nex-accent)' }}>
@@ -161,8 +138,6 @@ function GearRig({ theme }) {
     )
   }
 
-  // Drydock: yard machinery. A chunky drive gear, a chain running off it, and
-  // the idler pulley it drives.
   if (theme === 'drydock') {
     return (
       <svg viewBox="-50 -46 132 100" width="160" height="122" style={{ color: 'var(--nex-accent)' }}>
@@ -179,7 +154,6 @@ function GearRig({ theme }) {
     )
   }
 
-  // Syndicate: a soft gear inside a sweeping ring.
   return (
     <svg viewBox="-56 -56 112 112" width="132" height="132" style={{ color: 'var(--nex-accent)' }}>
       <circle cx="0" cy="0" r="51" fill="none" stroke="currentColor" strokeWidth="2" opacity="0.16" />
@@ -224,14 +198,12 @@ const COPY = {
     downFoot: 'Your session is saved',
   },
   burner: {
-    // Terminal prompts, but sentence case — this skin's typeface is already
-    // monospace, which is where its character comes from.
+
     boot: ['> Memory check ok', '> Node 07 handshake', '> Uplink established', '> Decrypting volume'],
     shutdown: ['> Purging tmp', '> Dropping uplink', '> Zeroing keys', '> Halt'],
     bootTitle: 'Burner//net',
     downTitle: 'Burning down',
-    // The title already carries the gang name on this skin, so the subline
-    // reports device state instead of repeating it.
+
     bootSub: 'Node 07 · cold boot',
     downSub: 'Burning down',
     foot: 'Keys rotated 41m ago',
@@ -290,41 +262,25 @@ const COPY = {
   },
 }
 
-// A skin without its own copy must never crash the tablet — COPY[theme] used to
-// be indexed blind, so any new theme white-screened on `copy[mode]`.
 const FALLBACK = COPY.blacksite
 
-// How each skin's screen dies. Defined in index.css; the duration is supplied
-// inline from OFF_MS so the animation and the JS teardown cannot drift.
 const OFF_ANIM = {
-  blacksite: 'nex-flicker-off', // power rail drops, a couple of failed restarts
-  syndicate: 'nex-dim-off', //    consumer device going to sleep
-  burner: 'nex-crt-off', //       CRT loses deflection, crushes to a scanline
-  vice: 'nex-neon-off', //        neon tube stutters, surges, then gutters out
-  money: 'nex-shutter-off', //    a vault shutter closing from both edges
-  broadsheet: 'nex-page-off', //  the page filed away, paper lifting as it goes
-  oldblood: 'nex-ember-off', //   an ember cooling — slow, warm, no flicker
-  drydock: 'nex-bulkhead-off', // a bulkhead slamming down
+  blacksite: 'nex-flicker-off',
+  syndicate: 'nex-dim-off',
+  burner: 'nex-crt-off',
+  vice: 'nex-neon-off',
+  money: 'nex-shutter-off',
+  broadsheet: 'nex-page-off',
+  oldblood: 'nex-ember-off',
+  drydock: 'nex-bulkhead-off',
 }
 
-// Sequence lengths, in ms. Shutdown is deliberately close to boot: the player
-// has already regained control by then (nui('close') fires the instant ESC is
-// pressed), so the only thing a short sequence buys is an unreadable one.
-// Tune here — nothing else depends on these numbers.
 const WORK_MS = { boot: 1600, shutdown: 1600 }
 
-// The power-off flourish that follows a shutdown's status lines.
 const OFF_MS = 560
 
-// Status lines are revealed across this fraction of the work phase, so the
-// last one — the one that actually says "Powering off" — holds on screen
-// instead of appearing on the exact frame the screen tears down.
 const REVEAL_SPAN = 0.72
 
-/**
- * @param mode   'boot' | 'shutdown'
- * @param onDone fired once the sequence (including the power-off flourish) ends
- */
 export default function PowerScreen({ theme, mode, gangName, onDone }) {
   const copy = COPY[theme] || FALLBACK
   const lines = copy[mode]
@@ -336,8 +292,7 @@ export default function PowerScreen({ theme, mode, gangName, onDone }) {
     const work = WORK_MS[mode]
     const per = (work * REVEAL_SPAN) / lines.length
     const ticks = lines.map((_, i) => setTimeout(() => setStep(i + 1), per * (i + 1)))
-    // Only a shutdown gets the power-off flourish; a boot fades straight into
-    // the panel.
+
     const end = setTimeout(() => (isDown ? setPhase('off') : onDone()), work)
     const off = isDown ? setTimeout(onDone, work + OFF_MS) : null
     return () => {
@@ -349,17 +304,13 @@ export default function PowerScreen({ theme, mode, gangName, onDone }) {
 
   const offClass = phase === 'off' ? OFF_ANIM[theme] || 'nex-dim-off' : ''
 
-  // Everything uses the skin's own typeface. Burner reads as a terminal because
-  // its theme font is already monospace — not because this screen forces one.
   const centred = theme !== 'blacksite'
 
-  // The power-off animations are timed from OFF_MS rather than a duration baked
-  // into the stylesheet, so the JS teardown and the CSS can never drift apart.
   const offStyle = phase === 'off' ? { animationDuration: `${OFF_MS}ms` } : undefined
 
   return (
     <>
-      {/* Drawn outside the collapsing layer so it is not crushed with it. */}
+
       {phase === 'off' && theme === 'burner' && (
         <div className="nex-crt-line" style={offStyle} />
       )}
@@ -398,7 +349,6 @@ export default function PowerScreen({ theme, mode, gangName, onDone }) {
             {(isDown ? copy.downSub : copy.bootSub).replace('%GANG%', gangName)}
           </div>
 
-          {/* Progress: fills on boot, drains on shutdown. */}
           <div
             className="overflow-hidden"
             style={{
@@ -421,7 +371,6 @@ export default function PowerScreen({ theme, mode, gangName, onDone }) {
             />
           </div>
 
-          {/* Status lines reveal one at a time as the bar advances. */}
           <div
             className={`flex flex-col gap-1 ${centred ? 'items-center' : 'items-start'}`}
             style={{

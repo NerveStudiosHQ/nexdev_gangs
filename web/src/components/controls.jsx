@@ -1,16 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 
-// Shared primitives. Every colour, radius and typeface comes from the theme
-// tokens in ../themes.js, so the same components render as Blacksite, Syndicate
-// or Burner depending on Config.Tablet.Theme. Never hardcode a colour here.
-//
-//   --nex-bg / --nex-bg-alt      page and raised backgrounds
-//   --nex-surface / --surface-2  cards, inputs, hover states
-//   --nex-border[-strong]        dividers and outlines
-//   --nex-text[-strong|-dim|-faint]
-//   --nex-accent / --nex-accent-ink   accent fill and text on top of it
-//   --nex-radius[-lg]            corner rounding (2px burner … 22px syndicate)
-
 export function Icon({ name, className = 'w-4 h-4', strokeWidth = 2 }) {
   const paths = {
     close: <path d="M18 6 6 18M6 6l12 12" />,
@@ -142,14 +131,10 @@ export function Icon({ name, className = 'w-4 h-4', strokeWidth = 2 }) {
   )
 }
 
-// Control heights come off one scale so buttons, inputs and selects line up on
-// the same baseline wherever they sit next to each other.
 const H = { sm: 'h-8 px-3.5 text-[13px]', md: 'h-9 px-4 text-[13px]' }
 
-// Kept at the top so the primitives below can share it.
 export const CONTROL_H = H
 
-/** Filled button in the theme accent. Layered, and it lifts on hover. */
 export function PrimaryButton({ children, onClick, small, disabled, className = '' }) {
   return (
     <div
@@ -163,7 +148,6 @@ export function PrimaryButton({ children, onClick, small, disabled, className = 
   )
 }
 
-/** Default variant (layered surface); muted = borderless subtle variant. */
 export function OutlineButton({ children, onClick, muted, small, disabled, className = '' }) {
   return (
     <div
@@ -179,11 +163,6 @@ export function OutlineButton({ children, onClick, muted, small, disabled, class
   )
 }
 
-/**
- * Bordered surface. Frosted under syndicate, machined under blacksite, flat
- * with phosphor bleed under burner — all from the same tokens.
- * `raised` adds the hover lift for cards that are clickable.
- */
 export function Card({ children, raised, className = '' }) {
   return (
     <div
@@ -194,26 +173,12 @@ export function Card({ children, raised, className = '' }) {
   )
 }
 
-/**
- * Themed dropdown. Replaces `<select>`, which renders its popup with the
- * operating system's own chrome — unstyleable, and jarringly wrong against any
- * of the skins.
- *
- * The list is absolutely positioned rather than portalled, so it flips above the
- * trigger when there is no room below and caps its own height with internal
- * scrolling. That keeps it from being clipped by the scrolling panes it sits in
- * without needing to escape the transformed tablet subtree.
- *
- * @param options [{ value, label, hint, disabled }]
- */
 export function Select({ value, onChange, options = [], placeholder = '—', className = '' }) {
   const [open, setOpen] = useState(false)
   const [up, setUp] = useState(false)
   const wrapRef = useRef(null)
   const current = options.find((o) => String(o.value) === String(value))
 
-  // Close on outside click or Escape, matching how the rest of the panel's
-  // dismissable UI behaves.
   useEffect(() => {
     if (!open) return
     const onDown = (e) => {
@@ -236,7 +201,7 @@ export function Select({ value, onChange, options = [], placeholder = '—', cla
   const toggle = () => {
     const el = wrapRef.current
     if (el) {
-      // Open upward when the list would run past the bottom of the screen.
+
       const r = el.getBoundingClientRect()
       setUp(window.innerHeight - r.bottom < 220 && r.top > 220)
     }
@@ -270,9 +235,7 @@ export function Select({ value, onChange, options = [], placeholder = '—', cla
           style={{
             [up ? 'bottom' : 'top']: 'calc(100% + 6px)',
             maxHeight: '220px',
-            // --nex-popover, not --nex-surface: the card surfaces are
-            // translucent on the glass skin, and a menu has to occlude what it
-            // covers or the form behind it reads straight through.
+
             backgroundColor: 'var(--nex-popover)',
             backgroundImage: 'var(--nex-sheen)',
             boxShadow: 'var(--nex-edge), var(--nex-shadow-lift)',
@@ -318,7 +281,6 @@ export function Select({ value, onChange, options = [], placeholder = '—', cla
   )
 }
 
-/** Single-line text input. Recessed, so it reads as something you type into. */
 export function TextInput({ value, onChange, placeholder, maxLength, className = '' }) {
   return (
     <input

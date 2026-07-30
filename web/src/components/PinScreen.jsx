@@ -1,12 +1,5 @@
 import { useState } from 'react'
 
-// First-run setup and the lock screen. Both are the same keypad with different
-// copy, so the device feels like one thing.
-//
-// Nothing here decides whether the tablet opens — `onSubmit` goes to the server,
-// which holds the PIN and only returns the panel data when it matches. This
-// component just collects digits and reports what came back.
-
 function Dots({ length, filled, bad }) {
   return (
     <div className={`flex gap-3 ${bad ? 'nex-shake' : ''}`}>
@@ -68,15 +61,11 @@ function fmtWait(sec) {
   return m > 0 ? `${m}m ${s}s` : `${s}s`
 }
 
-/**
- * @param mode      'setup' | 'lock'
- * @param onSubmit  (pin, confirm) => Promise<{ ok, error, triesLeft, lockedFor }>
- */
 export default function PinScreen({ theme, mode, gangName, pinLength, lockedFor, onSubmit }) {
-  // Same guard as PowerScreen: an unknown skin must fall back, not crash.
+
   const copy = COPY[mode][theme] || COPY[mode].blacksite
   const [entry, setEntry] = useState('')
-  const [first, setFirst] = useState(null) // setup: the first pass
+  const [first, setFirst] = useState(null)
   const [note, setNote] = useState(null)
   const [bad, setBad] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -96,8 +85,7 @@ export default function PinScreen({ theme, mode, gangName, pinLength, lockedFor,
 
   const commit = async (pin) => {
     if (mode === 'setup' && first === null) {
-      // Hold the first pass and ask for it again — never send a PIN the player
-      // has only typed once.
+
       setFirst(pin)
       setEntry('')
       setNote(null)
@@ -111,7 +99,7 @@ export default function PinScreen({ theme, mode, gangName, pinLength, lockedFor,
     setBusy(true)
     const res = await onSubmit(pin, first ?? pin)
     setBusy(false)
-    if (res && res.ok) return // parent swaps the screen out
+    if (res && res.ok) return
 
     if (res?.lockedFor) {
       setWait(res.lockedFor)

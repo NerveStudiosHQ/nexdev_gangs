@@ -4,30 +4,11 @@ import PowerScreen from './PowerScreen.jsx'
 import PinScreen from './PinScreen.jsx'
 import { ConfirmProvider } from './confirm.jsx'
 
-// The physical device around the panel: bezel, hardware buttons, and the
-// per-theme screen treatment (gradient wash, scanlines, glare). Everything the
-// panel itself renders lives inside <Screen>, styled from the theme tokens.
-//
-// Authored against a fixed 1208x830 screen like the design doc, then scaled to
-// fit whatever resolution the player runs so proportions never drift.
 const SCREEN_W = 1208
 const SCREEN_H = 830
 
-// Breathing room left around the device when it has to be scaled down.
 const MARGIN = 48
 
-/**
- * Returns 1 whenever the device fits the viewport, and only shrinks it when it
- * genuinely does not.
- *
- * The device is sized to fit 1920x1080 unscaled, which is what the overwhelming
- * majority of players run — so on a normal setup there is no transform on the
- * subtree at all and text rasterises at native resolution. Scaling by a
- * fractional amount "to leave a nice margin" is what made it blurry before.
- *
- * Runs as a layout effect so the scale is applied before the first paint;
- * measuring in a passive effect drew the device at 1:1 and then snapped it.
- */
 function useFit(ref) {
   const [scale, setScale] = useState(1)
   useLayoutEffect(() => {
@@ -41,8 +22,7 @@ function useFit(ref) {
         (window.innerHeight - MARGIN) / h,
         1
       )
-      // Snap near-1 values to exactly 1 so we never apply a 0.98-ish transform
-      // for the sake of a couple of pixels.
+
       setScale(s > 0.995 ? 1 : s)
     }
     fit()
@@ -52,12 +32,6 @@ function useFit(ref) {
   return scale
 }
 
-/**
- * Device shell. `shell` is the payload the Lua client sends alongside the panel
- * data: { theme, boot, stage, pinLength, lockedFor }. `shell.stage` is decided
- * by the SERVER — the UI never chooses whether the tablet is locked, and the
- * panel data does not exist on this client until the PIN has been accepted.
- */
 export default function Tablet({
   shell, gangName, exiting, powering, onPowerOff, onPin, t, children,
 }) {
@@ -65,20 +39,16 @@ export default function Tablet({
   const deviceRef = useRef(null)
   const scale = useFit(deviceRef)
 
-  // Where the device lands once any boot animation is done.
   const gate = shell?.stage === 'setup' ? 'setup' : shell?.stage === 'lock' ? 'lock' : 'os'
 
   const [stage, setStage] = useState(() => (shell?.boot ? 'boot' : gate))
 
-  // A shell change mid-session (reopened, resource restart) re-evaluates the
-  // gate rather than stranding the panel on a screen it already cleared.
   useEffect(() => {
     setStage(shell?.boot ? 'boot' : gate)
   }, [shell?.boot, gate, shell?.theme])
 
   const bootDone = useCallback(() => setStage(gate), [gate])
 
-  // Hands the PIN to the server. Only advance on a genuine ok.
   const submitPin = useCallback(
     async (pin, confirm) => {
       const res = await onPin(stage === 'setup' ? 'deviceSetup' : 'deviceUnlock', { pin, confirm })
@@ -88,16 +58,11 @@ export default function Tablet({
     [onPin, stage]
   )
 
-  // The gang's name as they wrote it — not force-capitalised.
   const name = gangName || 'Crew'
 
   return (
     <div className="absolute inset-0 flex items-center justify-center">
-      {/* Device. Built the way a real tablet is: a thin machined rail around a
-          black glass front, with the display inset into the glass. Corner radii
-          are concentric (rail = glass + rail width = screen + bezel) — getting
-          that wrong is what makes a mockup read as a rounded rectangle instead
-          of a device. */}
+
       <div
         ref={deviceRef}
         className={`${exiting ? 'nex-panel-out' : 'nex-panel-in'} nex-theme-${theme} relative`}
@@ -107,21 +72,18 @@ export default function Tablet({
           borderRadius: 'var(--nex-device-radius)',
           background: 'var(--nex-rail-metal)',
           boxShadow:
-            // Outer contact shadow + the specular top edge and dark underside
-            // that give the rail its machined look.
+
             'inset 0 1px 0 rgba(255,255,255,.55), inset 0 -1px 0 rgba(0,0,0,.55),' +
             'inset 1px 0 0 rgba(255,255,255,.18), inset -1px 0 0 rgba(0,0,0,.35),' +
             '0 2px 3px rgba(0,0,0,.6), 0 70px 120px -34px rgba(0,0,0,.9),' +
             '0 24px 56px -22px rgba(0,0,0,.7)',
-          // Omitted entirely at 1:1 so there is no composited layer and text
-          // rasterises natively. Only set when the viewport forces a shrink.
+
           transform: scale === 1 ? undefined : `scale(${scale})`,
           transformOrigin: 'center',
           fontFamily: 'var(--nex-font)',
         }}
       >
-        {/* Side buttons — inset into the rail, so they sit just outside it and
-            share its metal. Power on the top edge, volume pair on the right. */}
+
         <div
           className="absolute"
           style={{
@@ -131,8 +93,7 @@ export default function Tablet({
             height: 'var(--nex-btn-out)',
             borderRadius: '2px 2px 0 0',
             background: 'var(--nex-btn-metal)',
-            // The seam where the button meets the rail is what stops it reading
-            // as a bar floating beside the device.
+
             boxShadow: 'inset 0 1px 0 rgba(255,255,255,.28), 0 1px 0 rgba(0,0,0,.55)',
           }}
         />
@@ -152,7 +113,6 @@ export default function Tablet({
           />
         ))}
 
-        {/* Black glass front. The bezel a player actually sees. */}
         <div
           className="relative"
           style={{
@@ -162,7 +122,7 @@ export default function Tablet({
             boxShadow: 'inset 0 0 0 1px rgba(0,0,0,.9)',
           }}
         >
-          {/* Screen */}
+
           <div
             className="relative overflow-hidden"
             style={{
@@ -173,13 +133,12 @@ export default function Tablet({
               boxShadow: 'var(--nex-screen-ring)',
             }}
           >
-          {/* Per-theme colour wash behind the UI, then a fine grain over it so
-              large flat areas and the syndicate gradient do not band. */}
+
           <div className="pointer-events-none absolute inset-0" style={{ background: 'var(--nex-wash)' }} />
           <div className="nex-grain pointer-events-none absolute inset-0" />
 
           <div className="relative h-full w-full" style={{ color: 'var(--nex-text)' }}>
-            {/* Powering off takes over the screen from whatever was on it. */}
+
             {powering ? (
               <PowerScreen theme={theme} mode="shutdown" gangName={name} onDone={onPowerOff} />
             ) : (
@@ -197,8 +156,7 @@ export default function Tablet({
                     onSubmit={submitPin}
                   />
                 )}
-                {/* ConfirmProvider sits here so its dialogs are positioned
-                    against the screen and clipped by the device frame. */}
+
                 {stage === 'os' && (
                   <div className="relative h-full w-full nex-fade-in">
                     <ConfirmProvider t={t}>{children}</ConfirmProvider>
@@ -208,7 +166,6 @@ export default function Tablet({
             )}
           </div>
 
-          {/* CRT scanlines — burner only (opacity token is 0 elsewhere). */}
           <div
             className="pointer-events-none absolute inset-0"
             style={{
@@ -218,8 +175,7 @@ export default function Tablet({
                 'rgba(0,0,0,0) 1px, rgba(0,0,0,0) 3px)',
             }}
           />
-            {/* Glass: a soft sheen raking across the top-left, and the darker
-                edge where the panel meets the bezel. */}
+
             <div
               className="pointer-events-none absolute inset-0"
               style={{

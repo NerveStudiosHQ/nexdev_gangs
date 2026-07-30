@@ -3,8 +3,6 @@ import { Icon, Card, PrimaryButton, OutlineButton, TextInput } from './controls.
 import { useConfirm } from './confirm.jsx'
 import mapImg from '../assets/map.jpg'
 
-/* Empty Lua tables can cross the NUI boundary as {} instead of [] — never
-   trust a list from the game client to be an actual array. */
 const arr = (v) => (Array.isArray(v) ? v : [])
 
 function fmtTime(totalSeconds) {
@@ -50,7 +48,6 @@ function initials(name) {
     .toUpperCase()
 }
 
-/* Sidebar row: flat, raised neutral background when active. */
 function TabItem({ icon, label, count, active, onClick }) {
   return (
     <div
@@ -61,8 +58,7 @@ function TabItem({ icon, label, count, active, onClick }) {
           : 'text-[var(--nex-text-dim)] hover:bg-[var(--nex-surface)] hover:text-[var(--nex-text)] transition-colors'
       }`}
     >
-      {/* Accent rail on the active item — anchors the eye to the left edge
-          instead of relying on a fill alone. */}
+
       {active && (
         <span
           className="absolute left-0 top-1/2 h-[18px] w-[2px] rounded-full"
@@ -86,8 +82,7 @@ function TabItem({ icon, label, count, active, onClick }) {
 function Stat({ icon, label, value }) {
   return (
     <Card className="p-4 flex items-center gap-3">
-      {/* Icon well is recessed against the raised card — two depths reading
-          against each other rather than one flat block. */}
+
       <div className="nex-sunken flex h-9 w-9 items-center justify-center rounded-[var(--nex-radius)] border border-[var(--nex-border)] text-[var(--nex-text-dim)] flex-shrink-0">
         <Icon name={icon} className="w-[18px] h-[18px]" strokeWidth={1.75} />
       </div>
@@ -99,7 +94,6 @@ function Stat({ icon, label, value }) {
   )
 }
 
-/* Small square icon action used in member rows. */
 function IconAction({ icon, title, danger, disabled, onClick }) {
   return (
     <div
@@ -149,7 +143,6 @@ function DashboardTab({ gang, t, currency }) {
         <Stat icon="star" label={t('dashboard.rep')} value={gang.rep} />
       </div>
 
-      {/* Fills whatever height is left below the stat grid. */}
       <div className="flex min-h-0 flex-1 flex-col gap-1.5">
         <span className="px-1 text-[12px] font-medium text-[var(--nex-text-dim)]">
           {t('dashboard.activity')}
@@ -385,8 +378,7 @@ function MembersTab({ gang, t, busy, act }) {
                 t={t}
                 busy={busy}
                 act={act}
-               
-               
+
               />
             )}
           </Card>
@@ -490,7 +482,7 @@ function CreateTab({ creation, currency, t, busy, act }) {
 }
 
 function InvitesTab({ invites, t, busy, act }) {
-  // Expiry counts down locally; the server re-validates on accept regardless.
+
   const [receivedAt] = useState(() => Date.now())
   const [now, setNow] = useState(Date.now())
   useEffect(() => {
@@ -537,16 +529,10 @@ function InvitesTab({ invites, t, busy, act }) {
   )
 }
 
-/* Heat map over the actual GTA V atlas map. Zones sit at their true world
-   coordinates via the standard leaflet-tile transform (px/256 of the full
-   canvas = 0.02072x + 117.3, -0.0205y + 172.8), adjusted for the crop baked
-   into map.jpg. The map scrolls vertically (the island is tall); on mount it
-   centers on the zones. Grayscale filter keeps the strict black/white theme —
-   heat = fill opacity, your turf reads white, rivals gray. */
 const MAP_CAL = {
-  ax: 0.02072, bx: 117.3, // full-canvas px_x/256 = ax * worldX + bx
-  ay: -0.0205, by: 172.8, // full-canvas px_y/256 = ay * worldY + by
-  full: 2816,             // stitched canvas size the crop was taken from
+  ax: 0.02072, bx: 117.3,
+  ay: -0.0205, by: 172.8,
+  full: 2816,
   crop: { x: 310, y: 56, w: 1999, h: 2676 },
 }
 
@@ -558,8 +544,6 @@ function TurfMap({ zones, selected, onSelect }) {
   const ur = (r) => (((MAP_CAL.ax * r) / 256) * MAP_CAL.full / MAP_CAL.crop.w) * VW
   const vh = (w) => (w * VH) / VW
 
-  // Zoom/pan: view = visible viewBox ({x, y, w}; height follows the aspect).
-  // Starts fitted to the whole island; wheel zooms at the cursor, drag pans.
   const boxRef = useRef(null)
   const [box, setBox] = useState({ w: 600, h: 440 })
   const [view, setView] = useState({ x: 0, y: 0, w: VW })
@@ -583,10 +567,8 @@ function TurfMap({ zones, selected, onSelect }) {
     }
   }
 
-  // Rendered px per viewBox unit under preserveAspectRatio 'meet'.
   const pxScale = Math.min(box.w / view.w, box.h / vh(view.w)) || 1
-  // Multiply screen-px sizes by k to get viewBox units — keeps text, strokes
-  // and minimum circle sizes constant on screen at every zoom level.
+
   const k = 1 / pxScale
 
   const zoomAt = (clientX, clientY, factor) => {
@@ -605,8 +587,6 @@ function TurfMap({ zones, selected, onSelect }) {
     })
   }
 
-  // Native listener: React's synthetic wheel can't preventDefault (passive),
-  // and the tab content behind the map would scroll otherwise.
   useEffect(() => {
     const el = boxRef.current
     if (!el) return
@@ -616,7 +596,7 @@ function TurfMap({ zones, selected, onSelect }) {
     }
     el.addEventListener('wheel', onWheel, { passive: false })
     return () => el.removeEventListener('wheel', onWheel)
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [])
 
   const onPointerDown = (e) => {
     drag.current = { active: true, moved: 0, sx: e.clientX, sy: e.clientY, vx: view.x, vy: view.y }
@@ -684,8 +664,7 @@ function TurfMap({ zones, selected, onSelect }) {
               }}
               className="cursor-pointer"
             >
-              {/* Colours go through `style` rather than presentation
-                  attributes so the theme's custom properties resolve. */}
+
               <circle
                 cx={x}
                 cy={y}
@@ -758,8 +737,6 @@ function TurfsTab({ turf, t, busy, act, currency }) {
         <TurfMap zones={zones} selected={selected} onSelect={setSelected} />
       </div>
 
-      {/* Turf list: everything visible next to the map, nothing below a fold.
-          Selecting a row (or a circle) expands its influence standings. */}
       <div className="w-[250px] flex-shrink-0 flex flex-col min-h-0">
         <div className="flex-1 min-h-0 overflow-y-auto [scrollbar-gutter:stable] flex flex-col gap-1.5">
           {zones.map((z) => {
@@ -843,7 +820,6 @@ function TurfsTab({ turf, t, busy, act, currency }) {
           })}
         </div>
 
-        {/* Claiming: plants a new turf at the player's current position. */}
         {custom.enabled && custom.canManage && (
           <div className="flex-shrink-0 flex flex-col gap-1.5 border-t border-[var(--nex-surface-2)] mt-2 pt-2.5">
             {custom.canCreate ? (
@@ -939,7 +915,7 @@ function WarCard({ war, t, elapsed, busy, act, canWar }) {
 
 function WarsTab({ turf, t, busy, act }) {
   const confirm = useConfirm()
-  // Countdowns tick locally; the server re-validates every action anyway.
+
   const [receivedAt] = useState(() => Date.now())
   const [now, setNow] = useState(Date.now())
   useEffect(() => {
@@ -983,8 +959,7 @@ function WarsTab({ turf, t, busy, act }) {
               elapsed={elapsed}
               busy={busy}
               act={act}
-             
-             
+
               canWar={turf.canWar}
             />
           ))}
@@ -1456,12 +1431,6 @@ export default function GangPanel({ data, t, onClose, dispatch, initialTab }) {
     ]
   }, [inGang, gang, data.turf, data.ops, data.invites, t])
 
-  // Tab switching runs in two phases: the sidebar highlights the target
-  // immediately, the old content plays its exit animation, then the content
-  // swaps and plays the entrance (same pattern as the rentals panel).
-  // ?tab=<id> preselects a tab — dev/browser previews only; the CEF url has
-  // no query string so in-game behavior is unchanged.
-  // `initialTab` comes from the browser preview bar; ?tab=<id> still works.
   const urlTab = initialTab || new URLSearchParams(window.location.search).get('tab')
   const firstTab = tabs.some((tab) => tab.id === urlTab) ? urlTab : tabs[0].id
   const [activeTab, setActiveTab] = useState(firstTab)
@@ -1469,9 +1438,6 @@ export default function GangPanel({ data, t, onClose, dispatch, initialTab }) {
   const [tabAnim, setTabAnim] = useState('in')
   const targetRef = useRef(firstTab)
 
-  // Mode flips (created / joined / left a gang) reset to the first tab.
-  // Compare against the previous value instead of skipping the first run —
-  // StrictMode double-invokes effects, which a didMount flag mishandles.
   const prevInGang = useRef(inGang)
   useEffect(() => {
     if (prevInGang.current === inGang) return
@@ -1480,7 +1446,7 @@ export default function GangPanel({ data, t, onClose, dispatch, initialTab }) {
     setActiveTab(tabs[0].id)
     setShownTab(tabs[0].id)
     setTabAnim('in')
-  }, [inGang]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [inGang])
 
   const switchTab = (id) => {
     if (id === targetRef.current) return
@@ -1493,10 +1459,9 @@ export default function GangPanel({ data, t, onClose, dispatch, initialTab }) {
     }, 140)
   }
 
-  const [busy, setBusy] = useState(null) // action name in flight
+  const [busy, setBusy] = useState(null)
   const [error, setError] = useState(null)
 
-  // Errors auto-clear so the footer never shows a stale message.
   useEffect(() => {
     if (!error) return
     const id = setTimeout(() => setError(null), 4000)
@@ -1515,14 +1480,12 @@ export default function GangPanel({ data, t, onClose, dispatch, initialTab }) {
   }
 
   return (
-    // Fills the tablet screen; the device shell supplies the bezel and chrome.
+
     <div className="pointer-events-auto h-full w-full">
       <div className="relative flex h-full w-full flex-col overflow-hidden bg-[var(--nex-bg-alt)] text-[var(--nex-text)]">
-        {/* Burner CRT sweep — hidden by CSS under the other themes. */}
+
         <div className="nex-sweep" />
 
-        {/* Header — sits above the content plane, so it carries the sheen and a
-            shadow that falls onto the body. */}
         <div
           className="nex-glass relative z-10 flex items-center justify-between h-[70px] px-6 flex-shrink-0 border-b border-[var(--nex-border)]"
           style={{
@@ -1550,14 +1513,11 @@ export default function GangPanel({ data, t, onClose, dispatch, initialTab }) {
               </span>
             </div>
           </div>
-          {/* No close button: ESC powers the tablet down. */}
+
         </div>
 
-        {/* Body */}
         <div className="flex flex-1 min-h-0">
-          {/* Sidebar */}
-          {/* Sidebar sits a plane behind the content: darker base, its own
-              inner edge, and a shadow cast to the right. */}
+
           <div
             className="w-[264px] flex-shrink-0 flex flex-col p-3 border-r border-[var(--nex-border)]"
             style={{
@@ -1579,7 +1539,6 @@ export default function GangPanel({ data, t, onClose, dispatch, initialTab }) {
             </div>
           </div>
 
-          {/* Content */}
           <div className="relative flex-1 flex flex-col min-w-0">
             <div
               key={shownTab}
@@ -1598,8 +1557,7 @@ export default function GangPanel({ data, t, onClose, dispatch, initialTab }) {
                   t={t}
                   busy={busy}
                   act={act}
-                 
-                 
+
                   currency={data.currency}
                 />
               )}
@@ -1627,7 +1585,6 @@ export default function GangPanel({ data, t, onClose, dispatch, initialTab }) {
               )}
             </div>
 
-            {/* Footer */}
             <div className="flex items-center justify-between gap-3 px-5 py-3.5 border-t border-[var(--nex-surface-2)]">
               <span className="text-[13px] font-medium text-[var(--nex-text-dim)] tabular-nums">
                 {inGang

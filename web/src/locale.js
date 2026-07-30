@@ -1,7 +1,3 @@
-// UI strings with English defaults. The game client may ship a localized
-// subtree together with the open message; any key missing from a translation
-// falls back to these values so the panel never renders an empty label.
-
 export const UI_DEFAULTS = {
   title: 'Gang',
   no_gang_title: 'No gang',
@@ -225,7 +221,7 @@ export const UI_DEFAULTS = {
   confirm: {
     cancel: 'Cancel',
     yes: 'Confirm',
-    // Bodies for the destructive dialogs that had no hint copy of their own.
+
     kick_body: 'They lose access to the gang immediately and will need a new invite to come back.',
     clear_body: 'Every strike on this member is removed. This cannot be undone.',
     abandon_turf_body: 'Your claim on this turf is given up and the influence you built there is lost.',
@@ -273,7 +269,6 @@ function lookup(obj, path) {
   return path.split('.').reduce((node, key) => (node && typeof node === 'object' ? node[key] : undefined), obj)
 }
 
-/** Returns t(key): localized string, falling back to English, then the key. */
 export function createT(overrides) {
   return (key) => {
     const o = overrides ? lookup(overrides, key) : undefined

@@ -1,17 +1,9 @@
-/* Google Fonts, no bundled font files. The @import must stay above the Tailwind
-   directives so it ends up first in the emitted CSS.
-   Inter        — legacy/base
-   Space Grotesk + JetBrains Mono — blacksite
-   Plus Jakarta Sans              — syndicate
-   VT323                          — burner display type */
 @import url("https://fonts.googleapis.com/css2?family=Inter:wght@100..900&family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=VT323&family=Sora:wght@400;500;600;700;800&family=Playfair+Display:wght@400;500;600;700&family=Newsreader:wght@400;500;600;700&family=Spectral:wght@400;500;600;700&family=Barlow:wght@400;500;600;700&display=swap");
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-/* NUI page: transparent so the game world shows behind the overlay.
-   The dev-only vignette is applied via .browser-bg in browser preview. */
 html,
 body,
 #root {
@@ -45,11 +37,6 @@ body {
   border-radius: 2px;
 }
 
-/* Panel enter/exit. Opacity only — deliberately NOT transform.
-   The device carries an inline `transform: scale()` when it has to be fitted to
-   a small viewport, and a transform-based animation overrides that inline value
-   for its duration, so the tablet animated to full size and then snapped back
-   the moment the animation ended. A pure fade cannot collide with it. */
 @keyframes nexPanelIn {
   from { opacity: 0; }
   to { opacity: 1; }
@@ -74,8 +61,6 @@ body {
   animation: nexFadeIn 0.14s ease-out;
 }
 
-/* Tab switch: outgoing content slides up and fades, incoming slides in from
-   below. The panel swaps content between the two phases (state-driven). */
 @keyframes nexTabIn {
   from { opacity: 0; transform: translateY(14px); }
   to { opacity: 1; transform: translateY(0); }
@@ -92,8 +77,6 @@ body {
   animation: nexTabOut 0.14s ease-in forwards;
 }
 
-/* RGB sliders (admin gang-color picker). Track background is set inline as a
-   channel gradient; this only shapes the control. */
 .nex-slider {
   -webkit-appearance: none;
   appearance: none;
@@ -113,20 +96,6 @@ body {
   cursor: pointer;
 }
 
-/* ── Surface system ───────────────────────────────────────────────────────────
-   Depth is built from stacked layers rather than a flat fill, and every layer
-   is a theme token — so glass, machined metal and phosphor each get the right
-   treatment from the same class:
-
-     1. base colour            --nex-surface
-     2. raking sheen           --nex-sheen        (background-image)
-     3. edge highlight/shade   --nex-edge         (inset shadows)
-     4. elevation              --nex-shadow       (outer shadows)
-     5. hairline border        --nex-border
-
-   Controls that you press RISE (.nex-surface); controls you type into RECESS
-   (.nex-sunken). Keeping those two opposite is what makes the depth legible
-   instead of decorative. */
 .nex-surface {
   background-color: var(--nex-surface);
   background-image: var(--nex-sheen);
@@ -139,8 +108,6 @@ body {
   box-shadow: var(--nex-edge);
 }
 
-/* Interactive lift. Transition only the properties that change, so the
-   compositor is not re-rasterising text on every hover. */
 .nex-raise {
   transition: background-color 0.15s ease, box-shadow 0.18s ease,
     border-color 0.15s ease;
@@ -156,7 +123,6 @@ body {
   box-shadow: var(--nex-sunken);
 }
 
-/* Accent fill (primary buttons) — same layering, tinted. */
 .nex-accent-fill {
   background-color: var(--nex-accent);
   background-image: var(--nex-sheen-strong);
@@ -168,24 +134,16 @@ body {
     inset 0 -1px 0 rgba(0, 0, 0, 0.22), var(--nex-shadow-lift);
 }
 
-/* Fine film grain over the screen. Stops large flat areas — especially the
-   syndicate gradient — from banding, and gives surfaces a tactile read.
-   Inline SVG turbulence: no asset request, rasterised once. */
 .nex-grain {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
   opacity: var(--nex-grain, 0.03);
 }
 
-/* Modal backdrop. Blurs the panel behind the dialog; prefixed because CEF 103
-   needs -webkit-. Fixed amount rather than a token — the blur is a modal
-   affordance, and the per-skin character comes from --nex-scrim on top of it. */
 .nex-dialog-scrim {
   -webkit-backdrop-filter: blur(9px) saturate(0.9);
   backdrop-filter: blur(9px) saturate(0.9);
 }
 
-/* The dialog itself rises slightly as it lands. Safe to animate transform here:
-   this is inside the screen, not on the device root that carries the fit scale. */
 @keyframes nexDialogIn {
   from { opacity: 0; transform: translateY(8px) scale(0.985); }
   to { opacity: 1; transform: translateY(0) scale(1); }
@@ -194,7 +152,6 @@ body {
   animation: nexDialogIn 0.16s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Hairline rule that fades at both ends — reads as machined, not drawn. */
 .nex-rule {
   height: 1px;
   background: linear-gradient(
@@ -206,11 +163,6 @@ body {
   );
 }
 
-/* ── Tablet shell ─────────────────────────────────────────────────────────── */
-
-/* Cogwheel. Duration is set inline per gear so a meshing pair can turn at the
-   correct ratio. transform-origin is 0 0 because each gear is drawn centred on
-   its own local origin. */
 @keyframes nexSpin {
   to { transform: rotate(360deg); }
 }
@@ -236,9 +188,6 @@ body {
   animation: nexBarDrain cubic-bezier(0.35, 0, 0.5, 1) forwards;
 }
 
-/* Power-off flourishes, one per skin.
-   Burner collapses like a CRT losing its deflection coils: the picture crushes
-   to a scanline, the line pinches to a point, then the phosphor dies. */
 @keyframes nexCrtOff {
   0%   { transform: scale(1, 1); opacity: 1; filter: brightness(1); }
   42%  { transform: scale(1, 0.016); opacity: 1; filter: brightness(2.6); }
@@ -250,9 +199,6 @@ body {
   transform-origin: 50% 50%;
 }
 
-/* Crushing the UI alone leaves too little luminous mass to read as a scanline,
-   so the dying beam is drawn explicitly: a hot phosphor line that pinches to a
-   point and gutters out. */
 @keyframes nexCrtLine {
   0%   { transform: scaleX(1); opacity: 0; }
   34%  { transform: scaleX(1); opacity: 1; }
@@ -273,8 +219,6 @@ body {
   animation: nexCrtLine 0.56s cubic-bezier(0.6, 0, 0.9, 0.2) forwards;
 }
 
-/* Blacksite cuts out like a hard power rail drop — a couple of failed restarts
-   before the panel goes dark. */
 @keyframes nexFlickerOff {
   0%   { opacity: 1; }
   14%  { opacity: 0.18; }
@@ -288,7 +232,6 @@ body {
   animation: nexFlickerOff 0.56s steps(1, end) forwards;
 }
 
-/* Syndicate just dims, like a consumer device sleeping. */
 @keyframes nexDimOff {
   from { opacity: 1; }
   to { opacity: 0; }
@@ -297,8 +240,6 @@ body {
   animation: nexDimOff 0.56s ease-in forwards;
 }
 
-/* Vice: a neon tube dying. Two stutters, a last surge as the gas ionises, then
-   it gutters out cold. */
 @keyframes nexNeonOff {
   0%   { opacity: 1; filter: none; }
   11%  { opacity: 0.22; filter: brightness(0.7); }
@@ -312,7 +253,6 @@ body {
   animation: nexNeonOff 0.56s steps(1, end) forwards;
 }
 
-/* Money: a vault shutter closing from both edges to the centre line. */
 @keyframes nexShutterOff {
   0%   { clip-path: inset(0 0 0 0); opacity: 1; }
   78%  { clip-path: inset(0 47% 0 47%); opacity: 1; }
@@ -322,8 +262,6 @@ body {
   animation: nexShutterOff 0.56s cubic-bezier(0.5, 0, 0.75, 0.4) forwards;
 }
 
-/* Broadsheet: the page filed away — rolls up from the bottom while the paper
-   lifts a touch, the way a sheet catches light as it moves. */
 @keyframes nexPageOff {
   0%   { clip-path: inset(0 0 0 0); filter: brightness(1); }
   70%  { clip-path: inset(0 0 62% 0); filter: brightness(1.08); }
@@ -333,8 +271,6 @@ body {
   animation: nexPageOff 0.56s cubic-bezier(0.4, 0, 0.5, 1) forwards;
 }
 
-/* Old Blood: an ember cooling. Slow, warm, never flickers — this skin does not
-   announce itself on the way out either. */
 @keyframes nexEmberOff {
   0%   { opacity: 1; filter: brightness(1) sepia(0); }
   55%  { opacity: 0.7; filter: brightness(0.68) sepia(0.35); }
@@ -344,7 +280,6 @@ body {
   animation: nexEmberOff 0.56s ease-in forwards;
 }
 
-/* Drydock: a bulkhead. Creeps, then slams — the easing does the work. */
 @keyframes nexBulkheadOff {
   0%   { clip-path: inset(0 0 0 0); }
   100% { clip-path: inset(100% 0 0 0); }
@@ -362,7 +297,6 @@ body {
   animation: nexShake 0.36s ease-in-out;
 }
 
-/* The panel scrolls inside the fixed-size screen, never the page. */
 .nex-scroll {
   overflow-y: auto;
   overflow-x: hidden;
@@ -371,15 +305,11 @@ body {
   background: var(--nex-border-strong, rgba(255, 255, 255, 0.15));
 }
 
-/* ── Per-theme treatments ─────────────────────────────────────────────────── */
-
-/* Syndicate: frosted glass. Prefixed for CEF 103, which needs -webkit-. */
 .nex-theme-syndicate .nex-glass {
   -webkit-backdrop-filter: var(--nex-blur);
   backdrop-filter: var(--nex-blur);
 }
 
-/* Burner: phosphor bloom on headings and a slow scan sweep. */
 .nex-theme-burner .nex-display {
   text-shadow: var(--nex-glow);
 }

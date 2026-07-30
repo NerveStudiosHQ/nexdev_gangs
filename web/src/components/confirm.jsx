@@ -2,17 +2,6 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { PrimaryButton, OutlineButton } from './controls.jsx'
 import { isBrowser } from '../nui.js'
 
-// Confirmation dialogs, rendered INSIDE the tablet screen so they are clipped by
-// the device frame like everything else — never a browser-level overlay.
-//
-// The old pattern was "click the button twice": the first click armed it and
-// relabelled it "Confirm kick", and the state decayed after three seconds. That
-// is easy to trigger by accident and gives no room to say what is about to
-// happen. This replaces it with a real modal over a blurred backdrop.
-//
-// Promise-based so call sites read straight down:
-//   if (await confirm({ title, body, action, danger })) act('kick', …)
-
 const Ctx = createContext(() => Promise.resolve(false))
 
 export const useConfirm = () => useContext(Ctx)
@@ -20,8 +9,6 @@ export const useConfirm = () => useContext(Ctx)
 function Dialog({ req, onResolve, t }) {
   const { title, body, action, danger } = req
 
-  // Escape cancels and Enter confirms. Capture phase + stopPropagation so
-  // Escape closes the dialog instead of powering the tablet down.
   useEffect(() => {
     const onKey = (e) => {
       if (e.key !== 'Escape' && e.key !== 'Enter') return
@@ -35,9 +22,7 @@ function Dialog({ req, onResolve, t }) {
 
   return (
     <div className="absolute inset-0 z-50 flex items-center justify-center p-8">
-      {/* Backdrop: the panel behind is blurred and veiled in the skin's own
-          scrim tint, so the dialog reads as being in front of the UI rather
-          than pasted on top of it. */}
+
       <div
         className="nex-dialog-scrim nex-fade-in absolute inset-0"
         style={{ background: 'var(--nex-scrim)' }}
@@ -77,8 +62,7 @@ function Dialog({ req, onResolve, t }) {
             {t('confirm.cancel')}
           </OutlineButton>
           {danger ? (
-            // Destructive actions do not get the accent fill — an outlined
-            // danger button makes the irreversible option the deliberate one.
+
             <div
               onClick={() => onResolve(true)}
               className="nex-surface nex-raise inline-flex h-8 cursor-pointer select-none items-center justify-center whitespace-nowrap rounded-[var(--nex-radius)] border px-3.5 text-[13px] font-semibold"
@@ -97,10 +81,6 @@ function Dialog({ req, onResolve, t }) {
   )
 }
 
-/**
- * Mount inside the tablet screen. Everything below it can call useConfirm().
- * `t` is threaded in so the dialog's own buttons localise like the rest.
- */
 export function ConfirmProvider({ t, children }) {
   const [req, setReq] = useState(null)
   const resolver = useRef(null)
@@ -119,13 +99,8 @@ export function ConfirmProvider({ t, children }) {
     if (r) r(value)
   }, [])
 
-  // A tablet close or theme swap while a dialog is open must not leave the
-  // promise hanging forever.
   useEffect(() => () => resolver.current && resolver.current(false), [])
 
-  // Browser preview only: lets a dialog be raised from the console for design
-  // review without hunting for a destructive button to click.
-  //   __nexConfirm({ title: 'Leave gang', body: '…', action: 'Leave', danger: true })
   useEffect(() => {
     if (!isBrowser) return
     window.__nexConfirm = confirm

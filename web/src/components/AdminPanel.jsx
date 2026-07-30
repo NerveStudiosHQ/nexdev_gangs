@@ -17,7 +17,6 @@ const PRESETS = [
   { r: 255, g: 105, b: 180 },
 ]
 
-/* RGB selector: live swatch, preset row, and one gradient slider per channel. */
 export function ColorPicker({ value, onChange }) {
   const track = (ch) => {
     const lo = { ...value, [ch]: 0 }
@@ -70,7 +69,7 @@ export default function AdminPanel({ data, t, onClose, dispatch, onData }) {
   const [name, setName] = useState('')
   const [tag, setTag] = useState('')
   const [color, setColor] = useState({ ...PRESETS[0] })
-  const [editing, setEditing] = useState(null) // gangId whose color is being edited
+  const [editing, setEditing] = useState(null)
   const [editColor, setEditColor] = useState({ ...PRESETS[0] })
 
   const [busy, setBusy] = useState(null)
@@ -100,14 +99,13 @@ export default function AdminPanel({ data, t, onClose, dispatch, onData }) {
   const valid = target !== '' && name.trim().length >= 3 && tag.trim().length >= 2
 
   return (
-    // Staff tools are narrow by nature, so they sit centred on the tablet
-    // screen rather than stretching a two-column layout across 1208px.
+
     <div className="pointer-events-auto flex h-full w-full items-center justify-center p-6">
       <div
         className="nex-glass relative flex w-[620px] max-w-full flex-col overflow-hidden rounded-[var(--nex-radius-lg)] border border-[var(--nex-surface-2)] bg-[var(--nex-bg-alt)] text-[var(--nex-text)] shadow-[0_20px_60px_rgba(0,0,0,0.55)]"
         style={{ height: 'min(660px, 100%)' }}
       >
-        {/* Header */}
+
         <div className="flex items-center justify-between h-[56px] px-4 border-b border-[var(--nex-surface-2)] bg-[var(--nex-bg)] flex-shrink-0">
           <div className="flex items-center gap-2.5">
             <div className="flex h-8 w-8 items-center justify-center rounded-[var(--nex-radius)] bg-[var(--nex-surface)] border border-[var(--nex-border)] text-[var(--nex-text-strong)]">
@@ -118,12 +116,11 @@ export default function AdminPanel({ data, t, onClose, dispatch, onData }) {
               <span className="text-[11px] text-[var(--nex-text-dim)]">{t('admin.subtitle')}</span>
             </div>
           </div>
-          {/* No close button: ESC powers the tablet down. */}
+
         </div>
 
-        {/* Body */}
         <div className="flex-1 min-h-0 overflow-y-auto [scrollbar-gutter:stable] px-5 pt-5 pb-4 flex flex-col gap-4">
-          {/* Create */}
+
           <Card className="p-4 flex flex-col gap-3">
             <span className="text-[13px] font-semibold text-[var(--nex-text-strong)]">{t('admin.create')}</span>
             <div className="flex flex-col gap-1.5">
@@ -173,7 +170,6 @@ export default function AdminPanel({ data, t, onClose, dispatch, onData }) {
             </div>
           </Card>
 
-          {/* Existing gangs */}
           <div className="flex flex-col gap-2">
             <span className="px-1 text-[12px] font-medium text-[var(--nex-text-dim)]">{t('admin.gangs')}</span>
             {gangs.length === 0 && <p className="px-1 text-[12px] text-[var(--nex-text-dim)]">{t('admin.no_gangs')}</p>}
@@ -248,7 +244,6 @@ export default function AdminPanel({ data, t, onClose, dispatch, onData }) {
           </div>
         </div>
 
-        {/* Footer */}
         <div className="flex items-center justify-end gap-3 px-5 py-3 border-t border-[var(--nex-surface-2)] flex-shrink-0 min-h-[44px]">
           {error && <span className="nex-fade-in text-[13px] font-medium text-[var(--nex-text-strong)] text-right">{error}</span>}
         </div>

@@ -7,8 +7,6 @@ import Tablet from './components/Tablet.jsx'
 import DevBar from './components/DevBar.jsx'
 import { DEFAULT_THEME, THEMES } from './themes.js'
 
-// Dev preview data so the panel is visible in a plain browser.
-// Append ?gangless to the URL to preview the create/invites view.
 const MOCK_GANG = {
   inGang: true,
   currency: '$',
@@ -101,9 +99,7 @@ const MOCK_GANG = {
     dailyIncome: 3400,
     turfsOwned: 3,
     stats: { kills: 24, deaths: 11, captures: 5, missions: 12, contracts: 3, earned: 96000 },
-    // Deliberately long: a live gang keeps up to Config.Bank.MaxTx (50) and
-    // Config.Log.Max (80) entries, so a 5-row preview makes every list look
-    // half-empty and hides real layout problems.
+
     tx: [
       { t: 1784880000, kind: 'territory', by: null, amount: 400, bal: 48250 },
       { t: 1784872000, kind: 'mission', by: 'Rico Suarez', amount: 1400, bal: 47850 },
@@ -170,10 +166,6 @@ const MOCK_ADMIN = {
   ],
 }
 
-// Browser preview: ?theme=blacksite|syndicate|burner previews a skin, and
-// ?boot / ?lock / ?shutdown exercise the shell's power-on, lock and power-off
-// screens. The CEF url has no query string, so in-game behavior comes purely
-// from Config.Tablet.
 const previewFlag = (name) =>
   isBrowser && new URLSearchParams(window.location.search).has(name)
 
@@ -187,12 +179,11 @@ function previewShell() {
       return null
     }
   })()
-  // An explicit ?theme= wins over the remembered choice.
+
   const theme = q.get('theme') || saved?.theme
   const boot = q.has('boot') || (!q.has('theme') && saved?.boot) || false
   const lock = q.has('lock') || (!q.has('theme') && saved?.lock) || false
-  // ?stage=setup|lock previews the device gate; the DevBar toggles the same
-  // field. In game this is decided by the server, never the URL.
+
   const stage = q.get('stage')
   return {
     theme: THEMES[theme] ? theme : DEFAULT_THEME,
@@ -202,8 +193,6 @@ function previewShell() {
   }
 }
 
-// Preview choices survive a reload / hot-reload so you are not re-picking a
-// skin every time Vite refreshes. Browser only.
 const PREF_KEY = 'nexdev_gangs.preview'
 function loadPref() {
   if (!isBrowser) return null
@@ -218,7 +207,7 @@ function savePref(p) {
   try {
     localStorage.setItem(PREF_KEY, JSON.stringify(p))
   } catch {
-    /* private mode — preview just won't remember */
+
   }
 }
 
@@ -240,29 +229,22 @@ export default function App() {
   const [adminData, setAdminData] = useState(() =>
     isBrowser && initialView() === 'admin' ? MOCK_ADMIN : null
   )
-  // Device skin + boot/lock flags, sent by the Lua client alongside the data.
+
   const [shell, setShell] = useState(previewShell)
-  // Bumped to remount the tablet so a boot/lock sequence replays on demand.
+
   const [replayKey, setReplayKey] = useState(0)
   const [previewTab, setPreviewTab] = useState(
     () => (isBrowser && new URLSearchParams(window.location.search).get('tab')) || 'dashboard'
   )
-  // True from the moment Lua opens the device, even before any panel data
-  // arrives — a PIN-gated tablet shows setup/lock with no data behind it.
+
   const [shellOpen, setShellOpen] = useState(isBrowser)
   const [uiLocale, setUiLocale] = useState(null)
   const t = useMemo(() => createT(uiLocale), [uiLocale])
 
-  // Closing runs in two beats: the tablet plays its power-off sequence, then
-  // the whole device fades out. `powering` drives the first, `exiting` the
-  // second (matching .nex-panel-out in index.css).
   const [powering, setPowering] = useState(() => previewFlag('shutdown'))
   const [exiting, setExiting] = useState(false)
   const exitTimer = useRef(null)
 
-  // The window message listener is registered once, so anything it reads must
-  // come from a ref — a closure over `powering` would be frozen at its
-  // first-render value and the guard below would never fire.
   const closing = useRef(previewFlag('shutdown'))
   const shellRef = useRef(null)
   shellRef.current = shell
@@ -286,7 +268,6 @@ export default function App() {
     setShellOpen(false)
   }
 
-  // Called when the power-off sequence finishes: fade the device, then unmount.
   const finishClose = useCallback(() => {
     setExiting(true)
     exitTimer.current = setTimeout(() => {
@@ -296,31 +277,27 @@ export default function App() {
   }, [])
 
   const beginClose = (instant) => {
-    // Ref, not state: a close already in flight must never be restarted or cut
-    // short by a later message.
+
     if (closing.current) return
     closing.current = true
-    // Config.Tablet.Boot off — skip straight to the fade, no sequence to play.
+
     if (instant || shellRef.current?.boot === false) return finishClose()
     setPowering(true)
   }
 
   useEffect(() => () => cancelExit(), [])
 
-  // ---- Messages from the Lua client ----
   useEffect(() => {
     const onMessage = (e) => {
       const d = e.data || {}
       switch (d.action) {
         case 'open':
-          // Reopening mid-fade must abort the pending unmount, or the tablet
-          // would vanish a moment after it reappeared.
+
           cancelExit()
           if (d.locale) setUiLocale(d.locale)
           if (d.shell) setShell(d.shell)
           setAdminData(null)
-          // `data` is absent while a PIN gates the device; the shell still opens
-          // so the setup / lock screen can render.
+
           setData(d.data || null)
           setShellOpen(true)
           break
@@ -334,7 +311,7 @@ export default function App() {
           setData(d.data || null)
           break
         case 'close':
-          // Lua closed us (died, got cuffed, resource stopped) — no ceremony.
+
           beginClose(true)
           break
         default:
@@ -345,7 +322,6 @@ export default function App() {
     return () => window.removeEventListener('message', onMessage)
   }, [])
 
-  // ---- ESC powers the tablet down ----
   useEffect(() => {
     const onKey = (e) => {
       if (e.key === 'Escape' && (data || adminData)) close()
@@ -354,39 +330,25 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey)
   })
 
-  // The panel no longer has a close button, so ESC is the only way out. Tell
-  // Lua immediately: focus and the tablet prop are released the instant the key
-  // is pressed, and the power-off sequence plays over the top rather than
-  // holding the player hostage to an animation.
-
   const close = () => {
     if (closing.current) return
-    // Start the sequence first, so a synchronous reply from Lua cannot land
-    // before the guard is armed.
+
     beginClose()
     nui('close')
   }
 
-  // Send an action to the Lua client; the server verdict comes back as the
-  // response and successful mutations carry the fresh panel data. Admin
-  // responses carry `adminData` instead — AdminPanel consumes those itself.
   const dispatch = async (name, payload = {}) => {
     const res = await nui(name, payload)
     if (res && res.data) setData(res.data)
     return res
   }
 
-  // The tablet is open before the panel data exists when a PIN gates it, so
-  // `open` cannot depend on data alone.
   const gated = shell?.stage === 'setup' || shell?.stage === 'lock'
   const open = data || adminData || (gated && shellOpen)
   const gangName = data?.inGang ? data.gang.name : adminData ? 'Staff' : t('title')
 
-  // Setup / unlock. The server returns the panel payload only on success, which
-  // is the moment the tablet actually has something to show.
   const submitPin = async (name, payload) => {
-    // Browser preview has no server: accept any code so the flow is walkable,
-    // except 0000 which stands in for a wrong PIN so that path is reviewable too.
+
     if (isBrowser) {
       if (name === 'deviceUnlock' && payload.pin === '0000') {
         return { ok: false, error: 'pin_wrong', triesLeft: 3 }
@@ -403,7 +365,6 @@ export default function App() {
     return res || { ok: false, error: 'generic' }
   }
 
-  // ---- Browser preview controls (stripped in game: isBrowser is false) ----
   const showView = (next, nextShell) => {
     cancelExit()
     const s = nextShell || shell

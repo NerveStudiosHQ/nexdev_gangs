@@ -1,13 +1,5 @@
-// Browser-preview control bar. Rendered ONLY when the page is not running
-// inside FiveM's CEF (see isBrowser in nui.js), so it never ships to players.
-//
-// Deliberately styled with its own neutral chrome rather than the theme tokens:
-// it sits outside the tablet, and if it inherited the skin you could not tell
-// where the preview harness ended and the UI under test began.
-
 import { THEMES } from '../themes.js'
 
-// Derived from the theme registry, so adding a skin needs no change here.
 const THEME_LIST = Object.entries(THEMES).map(([id, t]) => [id, t.label])
 
 const VIEW_LIST = [
@@ -55,8 +47,7 @@ export default function DevBar({
         fontFamily: 'Inter, system-ui, sans-serif',
       }}
     >
-      {/* A select rather than a button per skin — past three or four, a button
-          row runs off the end of the bar. */}
+
       <Group label="Skin">
         <select
           value={theme}
