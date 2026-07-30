@@ -3,14 +3,11 @@ Ops = {}
 local contracts       = {}
 local contractCounter = 0
 
--- Missions, their cooldowns and the rotating offer board are deliberately not
--- persisted: they are short-lived and a restart should hand out a fresh board.
 local missions        = {}
 local cooldowns       = {}
 local offers          = {}
 local offersAt        = 0
 
--- Coalesced writes, same model as the gang and turf stores.
 local dirtyContracts   = {}
 local deletedContracts = {}
 local dirtyCounter     = false
@@ -54,7 +51,7 @@ function flush()
     end
     for id in pairs(dirty) do
         local c = contracts[id]
-        -- Skip contracts whose gang is gone; their rows cascaded away with it.
+
         if c and Gangs.Get(c.gangId) then
             q[#q + 1] = {
                 query = 'INSERT INTO `nexdev_gangs_contracts` (`id`, `gang_id`, `placed_by`, '
@@ -400,8 +397,7 @@ function Ops.OnGangRemoved(gangId)
     if missions[gangId] then clearMission(missions[gangId], false) end
     cooldowns[gangId] = nil
     for id, c in pairs(contracts) do
-        -- The rows themselves cascade with the gang; just drop any queued write
-        -- so a pending flush cannot try to re-insert one.
+
         if c.gangId == gangId then
             contracts[id] = nil
             dirtyContracts[id] = nil

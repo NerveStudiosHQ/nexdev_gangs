@@ -1,24 +1,12 @@
--- Per-character tablet: first-run setup, the device PIN, and the lock.
---
--- The PIN is verified HERE, not in the UI, and the panel payload is only
--- returned once it checks out — so a locked tablet genuinely withholds the gang
--- data rather than hiding a screen the player could skip past. That is the only
--- reason this is worth having on the server at all.
---
--- It is still an in-character device code, not a credential: it is four digits,
--- stored as entered so staff can reset it, and it protects roleplay rather than
--- an account. Players should not use a PIN they use anywhere real.
-
 Device = {}
 
-local cache = {} -- [identifier] = row, for the length of a session
+local cache = {}
 
 local function pinLength()
     local n = tonumber(Config.Tablet.PinLength) or 4
     return math.max(4, math.min(8, math.floor(n)))
 end
 
---- Digits only, exactly the configured length. Rejects everything else.
 local function sanitizePin(pin)
     if type(pin) ~= 'string' then return nil end
     if not pin:match('^%d+$') then return nil end
@@ -55,12 +43,10 @@ AddEventHandler('playerDropped', function()
     if identifier then cache[identifier] = nil end
 end)
 
---- True when the tablet is not PIN-gated at all, so every other path is skipped.
 local function lockDisabled()
     return Config.Tablet.Lock ~= true
 end
 
---- What the client needs to decide which screen to open on.
 function Device.State(src)
     local identifier = Bridge.GetIdentifier(src)
     if not identifier then return nil end
@@ -85,7 +71,7 @@ end
 Callback.Register('device:state', function(src, _)
     local state = Device.State(src)
     if not state then return { ok = false, error = 'generic' } end
-    -- No PIN in play: hand over the panel immediately, same as before.
+
     if state.stage == 'open' then
         return { ok = true, state = state, data = Gangs.PayloadFor(src) }
     end
@@ -99,8 +85,7 @@ Callback.Register('device:setup', function(src, payload)
 
     local identifier = Bridge.GetIdentifier(src)
     if not identifier then return { ok = false, error = 'generic' } end
-    -- Setup is first-run only. Changing an existing PIN goes through
-    -- device:changePin, which requires the current one.
+
     if fetch(identifier) then return { ok = false, error = 'pin_exists' } end
 
     local pin = sanitizePin(payload.pin)
@@ -119,8 +104,7 @@ end)
 Callback.Register('device:unlock', function(src, payload)
     if type(payload) ~= 'table' then return { ok = false, error = 'bad_request' } end
     if lockDisabled() then return { ok = true, data = Gangs.PayloadFor(src) } end
-    -- Deliberately slow: four digits is a small space, so the throttle plus the
-    -- lockout below are what actually make guessing impractical.
+
     if not Util.RateLimit(src, 'deviceUnlock', 600) then return { ok = false, error = 'slow_down' } end
 
     local identifier = Bridge.GetIdentifier(src)
@@ -174,12 +158,6 @@ Callback.Register('device:changePin', function(src, payload)
     return { ok = true, data = Gangs.PayloadFor(src) }
 end)
 
--- ═══════════════════════════════════════════════════════════════════════════
--- STAFF
--- ═══════════════════════════════════════════════════════════════════════════
--- Players forget PINs. Wiping the row sends them back through first-run setup
--- the next time they open the tablet, which is the only recovery path.
-
 local function resetFor(identifier)
     cache[identifier] = nil
     DB.Transaction({
@@ -202,8 +180,6 @@ RegisterCommand('gangs_pin_reset', function(source, args)
         return
     end
 
-    -- A bare number is a server id; anything else is treated as an identifier so
-    -- offline characters can be reset too.
     local identifier = target
     local asId = tonumber(target)
     if asId and GetPlayerName(asId) then

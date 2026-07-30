@@ -1,14 +1,10 @@
 Panel = { open = false }
 
--- Keep in step with the keys in web/src/themes.js. Listed rather than derived
--- because the UI bundle is not readable from Lua.
 local VALID_THEMES = {
     blacksite = true, syndicate = true, burner = true,
     vice = true, money = true, broadsheet = true, oldblood = true, drydock = true,
 }
 
--- Resolved once: an unknown theme in the config is a typo, and silently falling
--- back without saying so makes it look like the setting does nothing.
 local theme = Config.Tablet.Theme
 if not VALID_THEMES[theme] then
     if theme ~= nil then
@@ -18,15 +14,11 @@ if not VALID_THEMES[theme] then
     theme = 'blacksite'
 end
 
--- Boot plays on every open, because every close runs the matching power-off
--- sequence — the tablet is genuinely off in between, so booting it again is the
--- honest behaviour.
 local function skin(state)
     return {
         theme     = theme,
         boot      = Config.Tablet.Boot == true,
-        -- 'open' (no PIN configured on the server), 'setup' (first run) or
-        -- 'lock'. The UI never decides this for itself.
+
         stage     = state and state.stage or 'open',
         pinLength = state and state.pinLength or 4,
         lockedFor = state and state.lockedFor or nil,
@@ -107,9 +99,6 @@ function Panel.Open()
     if Panel.open then return end
     if Interact.heldBy or Interact.trunkNetId or Interact.ziptied then return end
 
-    -- Ask what the device wants first. When a PIN is configured the server
-    -- withholds the panel payload until it is entered, so there is nothing to
-    -- fetch here — `res.data` only comes back when the tablet is already open.
     local res = Callback.Await('device:state')
     if not res or not res.ok then
         Bridge.Notify('Gang service unavailable — try again', 'error')
@@ -123,10 +112,6 @@ function Panel.Open()
     tabletOn()
 end
 
---- `fromNui` is set when the UI itself asked to close (ESC). In that case it is
---- already playing its power-off sequence, and echoing `close` back would cut
---- the sequence short — so only tell the UI to close when something else did it
---- (death, restraints, resource stop).
 function Panel.Close(fromNui)
     if not Panel.open then return end
     Panel.open = false
@@ -190,8 +175,7 @@ function Panel.OpenAdmin()
     end
     Panel.open = true
     SetNuiFocus(true, true)
-    -- Staff tools skip setup and the lock (they are already ace-gated) but keep
-    -- the power sequences, so ESC behaves the same everywhere.
+
     SendNUIMessage({
         action = 'openAdmin',
         data = res.adminData,

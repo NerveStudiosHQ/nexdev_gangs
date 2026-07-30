@@ -10,24 +10,15 @@ local PERM_KEYS = {
     manage = true, ranks = true,
 }
 
--- Writes are coalesced. A mutation flags what changed and a flush 500ms later
--- persists everything in one transaction, so a busy tick costs a single round
--- trip instead of one per change.
---
--- A row can legitimately be flagged deleted AND dirty in the same window: gang
--- ids are slugs of the name, so disbanding "Vagos" and founding a new "Vagos"
--- seconds later reuses the id. The flush emits deletes before upserts, which
--- makes that sequence land correctly — the old gang's members and history are
--- cascaded away first, and the new gang is written on top of a clean slate.
-local dirtyGangs   = {} -- [gangId]     = true  → upsert the gang row
-local deletedGangs = {} -- [gangId]     = true  → delete it (cascades)
-local dirtyMembers = {} -- [identifier] = true  → upsert the member row
-local deletedMembers = {} -- [identifier] = true → delete the member row
-local dirtyNotes   = {} -- [identifier] = true  → rewrite the member's notes
-local dirtyStrikes = {} -- [identifier] = true  → rewrite the member's strikes
-local pendingLogs  = {} -- [gangId]     = { entry, ... } awaiting insert
+local dirtyGangs   = {}
+local deletedGangs = {}
+local dirtyMembers = {}
+local deletedMembers = {}
+local dirtyNotes   = {}
+local dirtyStrikes = {}
+local pendingLogs  = {}
 local pendingTx    = {}
-local trimLogs     = {} -- [gangId]     = how many oldest rows to drop
+local trimLogs     = {}
 local trimTx       = {}
 local flushQueued  = false
 
@@ -58,7 +49,6 @@ local function saveStrikes(identifier)
     save()
 end
 
---- Cancels every queued write for a gang that is being deleted.
 local function dropGangWrites(gangId)
     dirtyGangs[gangId] = nil
     pendingLogs[gangId] = nil
@@ -67,7 +57,6 @@ local function dropGangWrites(gangId)
     trimTx[gangId]      = nil
 end
 
---- Cancels every queued write for a member that is being deleted.
 local function dropMemberWrites(identifier)
     dirtyMembers[identifier] = nil
     dirtyNotes[identifier]   = nil
@@ -98,14 +87,12 @@ ON DUPLICATE KEY UPDATE
     `last_seen` = VALUES(`last_seen`), `playtime` = VALUES(`playtime`)
 ]]
 
---- Rebuilds a member's notes or strikes table from memory (at most 10 rows).
 local function rewriteList(q, table_, column, identifier, list)
     q[#q + 1] = {
         query = ('DELETE FROM `%s` WHERE `identifier` = ?'):format(table_),
         values = { identifier },
     }
-    -- Stored newest-first in memory; insert oldest-first so the auto-increment
-    -- id preserves the order on the way back in.
+
     for i = #list, 1, -1 do
         local e = list[i]
         q[#q + 1] = {
@@ -116,9 +103,6 @@ local function rewriteList(q, table_, column, identifier, list)
     end
 end
 
---- Deletes go first, then gang rows, then members, then their children, so
---- foreign keys are always satisfied inside the transaction and a row deleted
---- and recreated inside the same window ends up in the right state.
 local function buildFlush(gangSet, gangDel, memberSet, memberDel, noteSet, strikeSet, logs, tx, ltrim, ttrim)
     local q = {}
 
@@ -196,8 +180,6 @@ local function buildFlush(gangSet, gangDel, memberSet, memberDel, noteSet, strik
         end
     end
 
-    -- The count is ours, never player input, so it is safe to inline — MySQL
-    -- does not accept a placeholder for LIMIT in a DELETE.
     for gangId, n in pairs(ltrim) do
         if gangs[gangId] then
             q[#q + 1] = {
@@ -220,8 +202,6 @@ local function buildFlush(gangSet, gangDel, memberSet, memberDel, noteSet, strik
     return q
 end
 
---- Puts a failed batch back in the queue so the next flush retries it. Anything
---- that changed while the transaction was in flight is kept and ordered after.
 local function requeue(gangSet, gangDel, memberSet, memberDel, noteSet, strikeSet, logs, tx, ltrim, ttrim)
     for k in pairs(gangSet) do dirtyGangs[k] = true end
     for k in pairs(gangDel) do deletedGangs[k] = true end
@@ -244,8 +224,7 @@ local function requeue(gangSet, gangDel, memberSet, memberDel, noteSet, strikeSe
 end
 
 function flush()
-    -- Swap the queues out before awaiting so mutations that land mid-transaction
-    -- are picked up by the next flush instead of being dropped.
+
     local gangSet, gangDel = dirtyGangs, deletedGangs
     local memberSet, memberDel = dirtyMembers, deletedMembers
     local noteSet, strikeSet = dirtyNotes, dirtyStrikes
@@ -260,9 +239,6 @@ function flush()
     end
 end
 
---- Deletes a gang on the next flush. Foreign keys cascade the members, notes,
---- strikes, logs, transactions, claimed turfs, influence, wars, cooldowns and
---- contracts, so this one statement removes every trace of it.
 local function deleteGang(gangId)
     dropGangWrites(gangId)
     deletedGangs[gangId] = true
@@ -307,8 +283,6 @@ local function ensureGang(gang)
     end
 end
 
---- Appends to a bounded, newest-first in-memory list. Rows arrive newest-first
---- from the query, so anything past the cap is simply dropped.
 local function appendCapped(list, max, entry)
     if #list >= max then return end
     list[#list + 1] = entry

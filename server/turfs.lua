@@ -24,20 +24,15 @@ end
 
 rebuildZones()
 
--- Owner of each zone as of the last capture check, so a change of hands is only
--- announced once. Seeded from stored influence when the data loads — seeding it
--- empty would re-announce every held turf on the next tick after a restart.
 local prevOwner = {}
 
--- Same coalescing model as the gang store: mark what changed, flush it 500ms
--- later in one transaction. See server/gangs.lua for the full rationale.
-local dirtyInfluence = {} -- [zoneId]  = true → rewrite that zone's rows
-local dirtyWars      = {} -- [warId]   = true → upsert
-local deletedWars    = {} -- [warId]   = true → delete
-local dirtyCooldowns = {} -- [pairKey] = true → upsert, or delete once it is gone
-local dirtyZones     = {} -- [zoneId]  = true → upsert a claimed turf
-local deletedZones   = {} -- [zoneId]  = true → delete it and its influence
-local dirtyCounters  = {} -- [name]    = true
+local dirtyInfluence = {}
+local dirtyWars      = {}
+local deletedWars    = {}
+local dirtyCooldowns = {}
+local dirtyZones     = {}
+local deletedZones   = {}
+local dirtyCounters  = {}
 local flushQueued    = false
 
 local flush
@@ -82,9 +77,6 @@ local function customZoneById(zoneId)
     return nil
 end
 
---- Every row below points at a gang, so rows for gangs that no longer exist are
---- skipped rather than left to trip a foreign key and abort the whole flush.
---- Their stored rows are already gone: deleting a gang cascades to them.
 local function buildFlush(infSet, warSet, warDel, cdSet, zoneSet, zoneDel, counterSet)
     local q = {}
 
@@ -833,9 +825,7 @@ function Turfs.OnGangRemoved(gangId)
     for _, z in ipairs(customZones) do
         if z.createdBy == gangId then
             influence[z.id] = nil
-            -- The zone row itself cascades with the gang, but influence rows are
-            -- keyed on a zone id that may not be a claimed turf, so they have no
-            -- foreign key and have to go explicitly.
+
             deleteZone(z.id)
         else
             kept[#kept + 1] = z
@@ -862,6 +852,6 @@ function Turfs.OnGangRemoved(gangId)
         Gangs.NotifyGang(otherId, 'Your war is over — the other gang no longer exists', 'info')
         Gangs.PushRefresh(otherId)
     end
-    -- Wars, cooldowns and the gang's own influence rows cascade with the gang.
+
     broadcastMap()
 end

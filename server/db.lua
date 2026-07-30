@@ -1,31 +1,15 @@
--- Persistence. Every bit of gang state lives in MySQL through oxmysql; the
--- schema is created on first start and every table is prefixed `nexdev_gangs_`.
---
--- Loading is asynchronous, so the modules that own state (gangs, turfs, ops)
--- register a loader here instead of reading at file scope. DB.Ready() stays
--- false until the schema is up, any legacy KVP data has been migrated and every
--- loader has run — nothing may read or write gang state before then.
-
 DB = {}
 
 local ready   = false
 local loaders = {}
 
---- Registers a loader, run once in registration order once the schema is up.
 function DB.OnLoad(fn)
     loaders[#loaders + 1] = fn
 end
 
---- True once stored state has been loaded into memory and writes are safe.
 function DB.Ready()
     return ready
 end
-
--- ═══════════════════════════════════════════════════════════════════════════
--- SCHEMA
--- ═══════════════════════════════════════════════════════════════════════════
--- Timestamps are unix seconds (os.time). Identifiers are the framework's
--- citizenid / ESX identifier / license, all comfortably inside VARCHAR(64).
 
 local SCHEMA = {
     [[
@@ -134,8 +118,7 @@ local SCHEMA = {
             REFERENCES `nexdev_gangs_gangs` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
     ]],
-    -- zone_id is deliberately not a foreign key: most zones come from
-    -- Config.Turf.Zones and only claimed ones exist in nexdev_gangs_turf_zones.
+
     [[
     CREATE TABLE IF NOT EXISTS `nexdev_gangs_turf_influence` (
         `zone_id` VARCHAR(64) NOT NULL,
@@ -201,10 +184,7 @@ local SCHEMA = {
             REFERENCES `nexdev_gangs_gangs` (`id`) ON DELETE CASCADE ON UPDATE CASCADE
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
     ]],
-    -- Per-character tablet: the device PIN set during first-run setup, plus the
-    -- failed-attempt counter behind the lockout. Keyed on the character
-    -- identifier and deliberately NOT tied to a gang — the tablet belongs to the
-    -- character and survives joining, leaving or disbanding.
+
     [[
     CREATE TABLE IF NOT EXISTS `nexdev_gangs_devices` (
         `identifier`   VARCHAR(64)      NOT NULL,
@@ -216,9 +196,7 @@ local SCHEMA = {
         PRIMARY KEY (`identifier`)
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
     ]],
-    -- Sequences behind the `war-N` / `custom-N` / `contract-N` ids. They cannot
-    -- be AUTO_INCREMENT columns because the ids are strings the UI round-trips,
-    -- and they must never reuse a number after a row is deleted.
+
     [[
     CREATE TABLE IF NOT EXISTS `nexdev_gangs_counters` (
         `name`  VARCHAR(32) NOT NULL,
@@ -228,7 +206,6 @@ local SCHEMA = {
     ]],
 }
 
---- Reads every counter as a { name = value } map.
 function DB.LoadCounters()
     local rows = MySQL.query.await('SELECT `name`, `value` FROM `nexdev_gangs_counters`') or {}
     local out = {}
@@ -236,7 +213,6 @@ function DB.LoadCounters()
     return out
 end
 
---- Query + values pair that persists a counter, for use inside a transaction.
 function DB.CounterQuery(name, value)
     return {
         query = 'INSERT INTO `nexdev_gangs_counters` (`name`, `value`) VALUES (?, ?) '
@@ -245,9 +221,6 @@ function DB.CounterQuery(name, value)
     }
 end
 
---- Runs a list of { query = , values = } statements as one transaction.
---- Returns true on success; logs and returns false on failure so a bad flush
---- cannot take the resource down mid-tick.
 function DB.Transaction(queries)
     if #queries == 0 then return true end
     local ok, err = pcall(MySQL.transaction.await, queries)
@@ -257,13 +230,6 @@ function DB.Transaction(queries)
     end
     return true
 end
-
--- ═══════════════════════════════════════════════════════════════════════════
--- ONE-TIME MIGRATION FROM THE OLD KVP STORE
--- ═══════════════════════════════════════════════════════════════════════════
--- Versions up to 1.0.0 kept everything as JSON in resource KVPs. Move it into
--- MySQL once, then leave the KVP untouched as a cold backup — this only writes
--- when the gang table is still empty, so it can never clobber live data.
 
 local KVP_DATA  = 'nexdev_gangs:data'
 local KVP_TURFS = 'nexdev_gangs:turfs'
@@ -325,8 +291,6 @@ local function migrateGangs(data, queries)
                 end
             end
 
-            -- Both lists are stored newest-first in the KVP; insert oldest-first
-            -- so the auto-increment id keeps the same ordering.
             local log = type(gang.log) == 'table' and gang.log or {}
             for i = #log, 1, -1 do
                 local l = log[i]
@@ -434,7 +398,7 @@ local function migrate()
 
     local existing = MySQL.scalar.await('SELECT COUNT(*) FROM `nexdev_gangs_gangs`') or 0
     if existing > 0 then
-        -- Someone already has MySQL data. Never merge a stale KVP into it.
+
         SetResourceKvp(KVP_DONE, '1')
         return
     end
@@ -442,8 +406,6 @@ local function migrate()
     local queries = {}
     local gangs = migrateGangs(data, queries)
 
-    -- Everything below points at a gang, so drop rows whose gang is gone rather
-    -- than letting a foreign key abort the whole migration.
     local known = {}
     for id, gang in pairs(data) do
         if type(gang) == 'table' and type(gang.name) == 'string' then known[id] = true end
@@ -465,10 +427,6 @@ local function migrate()
     print(('^2[nexdev_gangs] Migration complete — %d gang(s) now live in MySQL. '
         .. 'The old KVP data is kept as a backup.^0'):format(gangs))
 end
-
--- ═══════════════════════════════════════════════════════════════════════════
--- BOOTSTRAP
--- ═══════════════════════════════════════════════════════════════════════════
 
 if GetResourceState('oxmysql') ~= 'started' then
     print('^1[nexdev_gangs] oxmysql is not started — nexdev_gangs stores all gang data in MySQL '
