@@ -65,12 +65,12 @@ export default function Tablet({
 
       <div
         ref={deviceRef}
-        className={`${exiting ? 'nex-panel-out' : 'nex-panel-in'} nex-theme-${theme} relative`}
+        className={`${exiting ? 'nexdev-panel-out' : 'nexdev-panel-in'} nexdev-theme-${theme} relative`}
         style={{
           ...themeStyle(theme),
-          padding: 'var(--nex-rail)',
-          borderRadius: 'var(--nex-device-radius)',
-          background: 'var(--nex-rail-metal)',
+          padding: 'var(--nexdev-rail)',
+          borderRadius: 'var(--nexdev-device-radius)',
+          background: 'var(--nexdev-rail-metal)',
           boxShadow:
 
             'inset 0 1px 0 rgba(255,255,255,.55), inset 0 -1px 0 rgba(0,0,0,.55),' +
@@ -80,19 +80,19 @@ export default function Tablet({
 
           transform: scale === 1 ? undefined : `scale(${scale})`,
           transformOrigin: 'center',
-          fontFamily: 'var(--nex-font)',
+          fontFamily: 'var(--nexdev-font)',
         }}
       >
 
         <div
           className="absolute"
           style={{
-            top: 'calc(var(--nex-btn-out) * -1)',
+            top: 'calc(var(--nexdev-btn-out) * -1)',
             right: '128px',
             width: '86px',
-            height: 'var(--nex-btn-out)',
+            height: 'var(--nexdev-btn-out)',
             borderRadius: '2px 2px 0 0',
-            background: 'var(--nex-btn-metal)',
+            background: 'var(--nexdev-btn-metal)',
 
             boxShadow: 'inset 0 1px 0 rgba(255,255,255,.28), 0 1px 0 rgba(0,0,0,.55)',
           }}
@@ -102,12 +102,12 @@ export default function Tablet({
             key={i}
             className="absolute"
             style={{
-              right: 'calc(var(--nex-btn-out) * -1)',
+              right: 'calc(var(--nexdev-btn-out) * -1)',
               top: `${110 + i * 78}px`,
-              width: 'var(--nex-btn-out)',
+              width: 'var(--nexdev-btn-out)',
               height: '62px',
               borderRadius: '0 2px 2px 0',
-              background: 'var(--nex-btn-metal)',
+              background: 'var(--nexdev-btn-metal)',
               boxShadow: 'inset -1px 0 0 rgba(255,255,255,.2), -1px 0 0 rgba(0,0,0,.55)',
             }}
           />
@@ -116,9 +116,9 @@ export default function Tablet({
         <div
           className="relative"
           style={{
-            padding: 'var(--nex-bezel)',
-            borderRadius: 'calc(var(--nex-device-radius) - var(--nex-rail))',
-            background: 'var(--nex-glass-front)',
+            padding: 'var(--nexdev-bezel)',
+            borderRadius: 'calc(var(--nexdev-device-radius) - var(--nexdev-rail))',
+            background: 'var(--nexdev-glass-front)',
             boxShadow: 'inset 0 0 0 1px rgba(0,0,0,.9)',
           }}
         >
@@ -128,16 +128,16 @@ export default function Tablet({
             style={{
               width: SCREEN_W,
               height: SCREEN_H,
-              borderRadius: 'var(--nex-screen-radius)',
-              background: 'var(--nex-screen)',
-              boxShadow: 'var(--nex-screen-ring)',
+              borderRadius: 'var(--nexdev-screen-radius)',
+              background: 'var(--nexdev-screen)',
+              boxShadow: 'var(--nexdev-screen-ring)',
             }}
           >
 
-          <div className="pointer-events-none absolute inset-0" style={{ background: 'var(--nex-wash)' }} />
-          <div className="nex-grain pointer-events-none absolute inset-0" />
+          <div className="pointer-events-none absolute inset-0" style={{ background: 'var(--nexdev-wash)' }} />
+          <div className="nexdev-grain pointer-events-none absolute inset-0" />
 
-          <div className="relative h-full w-full" style={{ color: 'var(--nex-text)' }}>
+          <div className="relative h-full w-full" style={{ color: 'var(--nexdev-text)' }}>
 
             {powering ? (
               <PowerScreen theme={theme} mode="shutdown" gangName={name} onDone={onPowerOff} />
@@ -158,7 +158,7 @@ export default function Tablet({
                 )}
 
                 {stage === 'os' && (
-                  <div className="relative h-full w-full nex-fade-in">
+                  <div className="relative h-full w-full nexdev-fade-in">
                     <ConfirmProvider t={t}>{children}</ConfirmProvider>
                   </div>
                 )}
@@ -169,7 +169,7 @@ export default function Tablet({
           <div
             className="pointer-events-none absolute inset-0"
             style={{
-              opacity: 'var(--nex-scanline)',
+              opacity: 'var(--nexdev-scanline)',
               background:
                 'repeating-linear-gradient(180deg, rgba(0,0,0,.9) 0px, rgba(0,0,0,.9) 1px,' +
                 'rgba(0,0,0,0) 1px, rgba(0,0,0,0) 3px)',

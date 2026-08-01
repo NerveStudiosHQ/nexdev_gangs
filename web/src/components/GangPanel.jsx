@@ -52,28 +52,28 @@ function TabItem({ icon, label, count, active, onClick }) {
   return (
     <div
       onClick={onClick}
-      className={`relative flex items-center gap-3 h-10 px-3 rounded-[var(--nex-radius)] cursor-pointer select-none ${
+      className={`relative flex items-center gap-3 h-10 px-3 rounded-[var(--nexdev-radius)] cursor-pointer select-none ${
         active
-          ? 'nex-surface-flat text-[var(--nex-text-strong)]'
-          : 'text-[var(--nex-text-dim)] hover:bg-[var(--nex-surface)] hover:text-[var(--nex-text)] transition-colors'
+          ? 'nexdev-surface-flat text-[var(--nexdev-text-strong)]'
+          : 'text-[var(--nexdev-text-dim)] hover:bg-[var(--nexdev-surface)] hover:text-[var(--nexdev-text)] transition-colors'
       }`}
     >
 
       {active && (
         <span
           className="absolute left-0 top-1/2 h-[18px] w-[2px] rounded-full"
-          style={{ marginTop: '-9px', background: 'var(--nex-accent)' }}
+          style={{ marginTop: '-9px', background: 'var(--nexdev-accent)' }}
         />
       )}
       <Icon
         name={icon}
         className="w-[18px] h-[18px] flex-shrink-0"
         strokeWidth={1.75}
-        style={active ? { color: 'var(--nex-accent)' } : undefined}
+        style={active ? { color: 'var(--nexdev-accent)' } : undefined}
       />
       <span className="text-[13px] font-medium flex-1 truncate">{label}</span>
       {count !== undefined && (
-        <span className={`text-[12px] tabular-nums ${active ? 'text-[var(--nex-text-dim)]' : 'text-[var(--nex-text-faint)]'}`}>{count}</span>
+        <span className={`text-[12px] tabular-nums ${active ? 'text-[var(--nexdev-text-dim)]' : 'text-[var(--nexdev-text-faint)]'}`}>{count}</span>
       )}
     </div>
   )
@@ -83,12 +83,12 @@ function Stat({ icon, label, value }) {
   return (
     <Card className="p-4 flex items-center gap-3">
 
-      <div className="nex-sunken flex h-9 w-9 items-center justify-center rounded-[var(--nex-radius)] border border-[var(--nex-border)] text-[var(--nex-text-dim)] flex-shrink-0">
+      <div className="nexdev-sunken flex h-9 w-9 items-center justify-center rounded-[var(--nexdev-radius)] border border-[var(--nexdev-border)] text-[var(--nexdev-text-dim)] flex-shrink-0">
         <Icon name={icon} className="w-[18px] h-[18px]" strokeWidth={1.75} />
       </div>
       <div className="flex flex-col min-w-0 leading-tight gap-0.5">
-        <span className="text-[12px] text-[var(--nex-text-dim)]">{label}</span>
-        <span className="text-[15px] font-semibold text-[var(--nex-text-strong)] truncate tabular-nums">{value}</span>
+        <span className="text-[12px] text-[var(--nexdev-text-dim)]">{label}</span>
+        <span className="text-[15px] font-semibold text-[var(--nexdev-text-strong)] truncate tabular-nums">{value}</span>
       </div>
     </Card>
   )
@@ -99,10 +99,10 @@ function IconAction({ icon, title, danger, disabled, onClick }) {
     <div
       title={title}
       onClick={disabled ? undefined : onClick}
-      className={`nex-surface nex-raise flex h-8 w-8 items-center justify-center rounded-[var(--nex-radius)] border cursor-pointer flex-shrink-0 select-none ${
+      className={`nexdev-surface nexdev-raise flex h-8 w-8 items-center justify-center rounded-[var(--nexdev-radius)] border cursor-pointer flex-shrink-0 select-none ${
         danger
-          ? 'border-[var(--nex-border)] text-[var(--nex-text-dim)] hover:text-[var(--nex-danger)] hover:border-[var(--nex-danger)]'
-          : 'border-[var(--nex-border)] text-[var(--nex-text)] hover:text-[var(--nex-text-strong)]'
+          ? 'border-[var(--nexdev-border)] text-[var(--nexdev-text-dim)] hover:text-[var(--nexdev-danger)] hover:border-[var(--nexdev-danger)]'
+          : 'border-[var(--nexdev-border)] text-[var(--nexdev-text)] hover:text-[var(--nexdev-text-strong)]'
       } ${disabled ? 'opacity-40 pointer-events-none' : ''}`}
     >
       <Icon name={icon} className="w-4 h-4" strokeWidth={1.75} />
@@ -112,24 +112,24 @@ function IconAction({ icon, title, danger, disabled, onClick }) {
 
 function DashboardTab({ gang, t, currency }) {
   const repPct = gang.nextLevelRep ? Math.min(100, (gang.rep / gang.nextLevelRep) * 100) : 100
-  const col = gang.color ? `rgb(${gang.color.r},${gang.color.g},${gang.color.b})` : 'var(--nex-accent)'
+  const col = gang.color ? `rgb(${gang.color.r},${gang.color.g},${gang.color.b})` : 'var(--nexdev-accent)'
   return (
     <div className="flex min-h-full flex-col gap-4">
       <Card className="p-4 flex items-center gap-4">
         <div
-          className="flex h-14 w-14 items-center justify-center rounded-[var(--nex-radius-lg)] text-[15px] font-bold text-[var(--nex-accent-ink)] flex-shrink-0"
+          className="flex h-14 w-14 items-center justify-center rounded-[var(--nexdev-radius-lg)] text-[15px] font-bold text-[var(--nexdev-accent-ink)] flex-shrink-0"
           style={{ background: col }}
         >
           {gang.tag}
         </div>
         <div className="flex flex-col min-w-0 flex-1 leading-tight gap-1.5">
-          <span className="text-[16px] font-bold text-[var(--nex-text-strong)] truncate">{gang.name}</span>
-          <span className="text-[12px] text-[var(--nex-text-dim)]">
+          <span className="text-[16px] font-bold text-[var(--nexdev-text-strong)] truncate">{gang.name}</span>
+          <span className="text-[12px] text-[var(--nexdev-text-dim)]">
             {gang.levelName} · {gang.rep} rep
             {gang.nextLevelRep ? ` · ${t('dashboard.next_level')} ${gang.nextLevelRep}` : ''}
           </span>
-          <div className="h-1.5 rounded-full bg-[var(--nex-bg)] overflow-hidden">
-            <div className="h-full rounded-full bg-[var(--nex-accent)]" style={{ width: `${repPct}%` }} />
+          <div className="h-1.5 rounded-full bg-[var(--nexdev-bg)] overflow-hidden">
+            <div className="h-full rounded-full bg-[var(--nexdev-accent)]" style={{ width: `${repPct}%` }} />
           </div>
         </div>
       </Card>
@@ -144,19 +144,19 @@ function DashboardTab({ gang, t, currency }) {
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col gap-1.5">
-        <span className="px-1 text-[12px] font-medium text-[var(--nex-text-dim)]">
+        <span className="px-1 text-[12px] font-medium text-[var(--nexdev-text-dim)]">
           {t('dashboard.activity')}
         </span>
         {arr(gang.log).length === 0 && (
-          <p className="px-1 text-[12px] text-[var(--nex-text-dim)]">{t('dashboard.no_activity')}</p>
+          <p className="px-1 text-[12px] text-[var(--nexdev-text-dim)]">{t('dashboard.no_activity')}</p>
         )}
         {arr(gang.log).slice(0, 14).map((l, i) => (
           <Card key={i} className="px-3 py-2 flex items-center gap-2.5">
-            <span className="nex-surface-flat rounded-[var(--nex-radius)] border border-[var(--nex-border)] px-2 py-0.5 text-[11px] font-medium capitalize text-[var(--nex-text-dim)] w-[86px] text-center flex-shrink-0">
+            <span className="nexdev-surface-flat rounded-[var(--nexdev-radius)] border border-[var(--nexdev-border)] px-2 py-0.5 text-[11px] font-medium capitalize text-[var(--nexdev-text-dim)] w-[86px] text-center flex-shrink-0">
               {l.kind}
             </span>
-            <span className="text-[12px] text-[var(--nex-text)] flex-1 truncate">{l.text}</span>
-            <span className="text-[11px] text-[var(--nex-text-faint)] tabular-nums flex-shrink-0">{timeAgo(l.t)}</span>
+            <span className="text-[12px] text-[var(--nexdev-text)] flex-1 truncate">{l.text}</span>
+            <span className="text-[11px] text-[var(--nexdev-text-faint)] tabular-nums flex-shrink-0">{timeAgo(l.t)}</span>
           </Card>
         ))}
       </div>
@@ -173,29 +173,29 @@ function MemberDetail({ gang, m, t, busy, act }) {
   const canManageOthers = gang.myPerms.manage && !m.self && m.rank < gang.myRank
   const clearKey = `strikes:${m.key}`
   return (
-    <div className="flex flex-col gap-3 border-t border-[var(--nex-border)] pt-2.5">
+    <div className="flex flex-col gap-3 border-t border-[var(--nexdev-border)] pt-2.5">
       <div className="grid grid-cols-3 gap-3">
         <div className="flex flex-col leading-tight">
-          <span className="text-[11px] text-[var(--nex-text-dim)]">{t('members.joined')}</span>
-          <span className="text-[13px] font-medium text-[var(--nex-text-strong)]">
+          <span className="text-[11px] text-[var(--nexdev-text-dim)]">{t('members.joined')}</span>
+          <span className="text-[13px] font-medium text-[var(--nexdev-text-strong)]">
             {new Date((m.joined || 0) * 1000).toLocaleDateString()}
           </span>
         </div>
         <div className="flex flex-col leading-tight">
-          <span className="text-[11px] text-[var(--nex-text-dim)]">{t('members.last_online')}</span>
-          <span className="text-[13px] font-medium text-[var(--nex-text-strong)]">
+          <span className="text-[11px] text-[var(--nexdev-text-dim)]">{t('members.last_online')}</span>
+          <span className="text-[13px] font-medium text-[var(--nexdev-text-strong)]">
             {m.online ? t('members.online') : timeAgo(m.lastSeen)}
           </span>
         </div>
         <div className="flex flex-col leading-tight">
-          <span className="text-[11px] text-[var(--nex-text-dim)]">{t('members.playtime')}</span>
-          <span className="text-[13px] font-medium text-[var(--nex-text-strong)]">{fmtPlaytime(m.playtime)}</span>
+          <span className="text-[11px] text-[var(--nexdev-text-dim)]">{t('members.playtime')}</span>
+          <span className="text-[13px] font-medium text-[var(--nexdev-text-strong)]">{fmtPlaytime(m.playtime)}</span>
         </div>
       </div>
 
       {canManage && (
         <div className="flex items-center gap-2">
-          <span className="text-[12px] text-[var(--nex-text-dim)] w-16 flex-shrink-0">{t('members.callsign')}</span>
+          <span className="text-[12px] text-[var(--nexdev-text-dim)] w-16 flex-shrink-0">{t('members.callsign')}</span>
           <TextInput
             value={callsign}
             onChange={setCallsign}
@@ -214,15 +214,15 @@ function MemberDetail({ gang, m, t, busy, act }) {
       )}
 
       <div className="flex flex-col gap-1.5">
-        <span className="text-[12px] font-medium text-[var(--nex-text-dim)]">{t('members.notes')}</span>
-        {arr(m.notes).length === 0 && <p className="text-[12px] text-[var(--nex-text-faint)]">{t('members.no_notes')}</p>}
+        <span className="text-[12px] font-medium text-[var(--nexdev-text-dim)]">{t('members.notes')}</span>
+        {arr(m.notes).length === 0 && <p className="text-[12px] text-[var(--nexdev-text-faint)]">{t('members.no_notes')}</p>}
         {arr(m.notes).map((n, i) => (
-          <div key={i} className="flex items-center gap-2 rounded-[var(--nex-radius)] bg-[var(--nex-bg)] px-2.5 py-1.5">
-            <span className="text-[12px] text-[var(--nex-text)] flex-1">{n.text}</span>
-            <span className="text-[11px] text-[var(--nex-text-faint)]">{n.by} · {timeAgo(n.t)}</span>
+          <div key={i} className="flex items-center gap-2 rounded-[var(--nexdev-radius)] bg-[var(--nexdev-bg)] px-2.5 py-1.5">
+            <span className="text-[12px] text-[var(--nexdev-text)] flex-1">{n.text}</span>
+            <span className="text-[11px] text-[var(--nexdev-text-faint)]">{n.by} · {timeAgo(n.t)}</span>
             {canManageOthers && (
               <span
-                className="text-[var(--nex-text-faint)] hover:text-[var(--nex-text-strong)] cursor-pointer"
+                className="text-[var(--nexdev-text-faint)] hover:text-[var(--nexdev-text-strong)] cursor-pointer"
                 onClick={() => act('delNote', { member: m.key, index: i + 1 })}
               >
                 <Icon name="close" className="w-3 h-3" />
@@ -249,7 +249,7 @@ function MemberDetail({ gang, m, t, busy, act }) {
 
       <div className="flex flex-col gap-1.5">
         <div className="flex items-center justify-between">
-          <span className="text-[12px] font-medium text-[var(--nex-text-dim)]">
+          <span className="text-[12px] font-medium text-[var(--nexdev-text-dim)]">
             {t('members.strikes')} ({arr(m.strikes).length})
           </span>
           {canManageOthers && arr(m.strikes).length > 0 && (
@@ -264,9 +264,9 @@ function MemberDetail({ gang, m, t, busy, act }) {
           )}
         </div>
         {arr(m.strikes).map((s, i) => (
-          <div key={i} className="flex items-center gap-2 rounded-[var(--nex-radius)] bg-[var(--nex-bg)] px-2.5 py-1.5 border border-[var(--nex-border)]">
-            <span className="text-[12px] text-[var(--nex-text-strong)] flex-1">{s.text}</span>
-            <span className="text-[11px] text-[var(--nex-text-faint)]">{s.by} · {timeAgo(s.t)}</span>
+          <div key={i} className="flex items-center gap-2 rounded-[var(--nexdev-radius)] bg-[var(--nexdev-bg)] px-2.5 py-1.5 border border-[var(--nexdev-border)]">
+            <span className="text-[12px] text-[var(--nexdev-text-strong)] flex-1">{s.text}</span>
+            <span className="text-[11px] text-[var(--nexdev-text-faint)]">{s.by} · {timeAgo(s.t)}</span>
           </div>
         ))}
         {canManageOthers && (
@@ -308,21 +308,21 @@ function MembersTab({ gang, t, busy, act }) {
               className="flex items-center gap-3 cursor-pointer"
               onClick={() => setOpenKey(open ? null : m.key)}
             >
-              <div className="relative flex h-9 w-9 items-center justify-center rounded-[var(--nex-radius)] bg-[var(--nex-bg)] border border-[var(--nex-surface-2)] text-[12px] font-semibold text-[var(--nex-text)] flex-shrink-0">
+              <div className="relative flex h-9 w-9 items-center justify-center rounded-[var(--nexdev-radius)] bg-[var(--nexdev-bg)] border border-[var(--nexdev-surface-2)] text-[12px] font-semibold text-[var(--nexdev-text)] flex-shrink-0">
                 {m.boss ? <Icon name="crown" className="w-[18px] h-[18px]" strokeWidth={1.75} /> : initials(m.name)}
                 <span
-                  className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[var(--nex-surface)] ${
-                    m.online ? 'bg-[var(--nex-accent)]' : 'bg-[var(--nex-text-faint)]'
+                  className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[var(--nexdev-surface)] ${
+                    m.online ? 'bg-[var(--nexdev-accent)]' : 'bg-[var(--nexdev-text-faint)]'
                   }`}
                 />
               </div>
               <div className="flex flex-col min-w-0 flex-1 leading-tight">
-                <span className="text-[14px] font-semibold text-[var(--nex-text-strong)] truncate">
+                <span className="text-[14px] font-semibold text-[var(--nexdev-text-strong)] truncate">
                   {m.name}
-                  {m.callsign && <span className="ml-2 text-[12px] font-medium text-[var(--nex-text-dim)]">“{m.callsign}”</span>}
-                  {m.self && <span className="ml-2 text-[11px] font-medium text-[var(--nex-text-dim)]">({t('members.you')})</span>}
+                  {m.callsign && <span className="ml-2 text-[12px] font-medium text-[var(--nexdev-text-dim)]">“{m.callsign}”</span>}
+                  {m.self && <span className="ml-2 text-[11px] font-medium text-[var(--nexdev-text-dim)]">({t('members.you')})</span>}
                 </span>
-                <span className="text-[12px] text-[var(--nex-text-dim)]">
+                <span className="text-[12px] text-[var(--nexdev-text-dim)]">
                   {m.rankName} · {m.online ? t('members.online') : t('members.offline')}
                   {arr(m.strikes).length > 0 && ` · ${arr(m.strikes).length}⚠`}
                 </span>
@@ -396,8 +396,8 @@ function SettingsTab({ gang, t, busy, act }) {
     <div className="flex min-h-full flex-col gap-4">
       <Card className="p-4 flex items-center justify-between gap-4">
         <div className="flex flex-col min-w-0 leading-tight">
-          <span className="text-[13px] font-semibold text-[var(--nex-text-strong)]">{t('settings.leave')}</span>
-          <span className="text-[12px] text-[var(--nex-text-dim)]">
+          <span className="text-[13px] font-semibold text-[var(--nexdev-text-strong)]">{t('settings.leave')}</span>
+          <span className="text-[12px] text-[var(--nexdev-text-dim)]">
             {bossBlocked ? t('settings.boss_leave_hint') : t('settings.leave_hint')}
           </span>
         </div>
@@ -412,10 +412,10 @@ function SettingsTab({ gang, t, busy, act }) {
       </Card>
 
       {gang.myPerms.disband && (
-        <Card className="p-4 flex items-center justify-between gap-4 border-[var(--nex-surface-2)] bg-[var(--nex-bg)]">
+        <Card className="p-4 flex items-center justify-between gap-4 border-[var(--nexdev-surface-2)] bg-[var(--nexdev-bg)]">
           <div className="flex flex-col min-w-0 leading-tight">
-            <span className="text-[13px] font-semibold text-[var(--nex-text-strong)]">{t('settings.disband')}</span>
-            <span className="text-[12px] text-[var(--nex-text-dim)]">{t('settings.disband_hint')}</span>
+            <span className="text-[13px] font-semibold text-[var(--nexdev-text-strong)]">{t('settings.disband')}</span>
+            <span className="text-[12px] text-[var(--nexdev-text-dim)]">{t('settings.disband_hint')}</span>
           </div>
           <PrimaryButton
             small
@@ -439,8 +439,8 @@ function CreateTab({ creation, currency, t, busy, act }) {
   if (!creation.enabled) {
     return (
       <Card className="p-5 flex flex-col items-center gap-2 text-center">
-        <Icon name="shield" className="w-6 h-6 text-[var(--nex-text-faint)]" strokeWidth={1.5} />
-        <span className="text-[13px] text-[var(--nex-text-dim)]">{t('create.disabled_hint')}</span>
+        <Icon name="shield" className="w-6 h-6 text-[var(--nexdev-text-faint)]" strokeWidth={1.5} />
+        <span className="text-[13px] text-[var(--nexdev-text-dim)]">{t('create.disabled_hint')}</span>
       </Card>
     )
   }
@@ -448,11 +448,11 @@ function CreateTab({ creation, currency, t, busy, act }) {
   return (
     <Card className="p-5 flex flex-col gap-4">
       <div className="flex flex-col gap-1.5">
-        <span className="text-[12px] font-medium text-[var(--nex-text-dim)]">{t('create.name_label')}</span>
+        <span className="text-[12px] font-medium text-[var(--nexdev-text-dim)]">{t('create.name_label')}</span>
         <TextInput value={name} onChange={setName} maxLength={24} placeholder={t('create.name_placeholder')} />
       </div>
       <div className="flex flex-col gap-1.5">
-        <span className="text-[12px] font-medium text-[var(--nex-text-dim)]">{t('create.tag_label')}</span>
+        <span className="text-[12px] font-medium text-[var(--nexdev-text-dim)]">{t('create.tag_label')}</span>
         <TextInput
           value={tag}
           onChange={(v) => setTag(v.toUpperCase())}
@@ -461,10 +461,10 @@ function CreateTab({ creation, currency, t, busy, act }) {
           className="w-32"
         />
       </div>
-      <div className="flex items-center justify-between border-t border-[var(--nex-border)] pt-4">
-        <span className="text-[13px] text-[var(--nex-text-dim)]">
+      <div className="flex items-center justify-between border-t border-[var(--nexdev-border)] pt-4">
+        <span className="text-[13px] text-[var(--nexdev-text-dim)]">
           {t('create.cost')}{' '}
-          <span className="font-semibold text-[var(--nex-text-strong)] tabular-nums">
+          <span className="font-semibold text-[var(--nexdev-text-strong)] tabular-nums">
             {creation.cost > 0 ? `${currency}${creation.cost}` : t('create.free')}
           </span>
         </span>
@@ -495,9 +495,9 @@ function InvitesTab({ invites, t, busy, act }) {
   if (live.length === 0) {
     return (
       <Card className="p-5 flex flex-col items-center gap-2 text-center">
-        <Icon name="mail" className="w-6 h-6 text-[var(--nex-text-faint)]" strokeWidth={1.5} />
-        <span className="text-[13px] font-semibold text-[var(--nex-text-strong)]">{t('invites.empty_title')}</span>
-        <span className="text-[12px] text-[var(--nex-text-dim)]">{t('invites.empty_hint')}</span>
+        <Icon name="mail" className="w-6 h-6 text-[var(--nexdev-text-faint)]" strokeWidth={1.5} />
+        <span className="text-[13px] font-semibold text-[var(--nexdev-text-strong)]">{t('invites.empty_title')}</span>
+        <span className="text-[12px] text-[var(--nexdev-text-dim)]">{t('invites.empty_hint')}</span>
       </Card>
     )
   }
@@ -506,14 +506,14 @@ function InvitesTab({ invites, t, busy, act }) {
     <div className="flex flex-col gap-2">
       {live.map((inv) => (
         <Card key={inv.gangId} className="p-4 flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-[var(--nex-radius)] bg-[var(--nex-bg)] border border-[var(--nex-surface-2)] text-[var(--nex-text)] flex-shrink-0">
+          <div className="flex h-9 w-9 items-center justify-center rounded-[var(--nexdev-radius)] bg-[var(--nexdev-bg)] border border-[var(--nexdev-surface-2)] text-[var(--nexdev-text)] flex-shrink-0">
             <Icon name="shield" className="w-[18px] h-[18px]" strokeWidth={1.75} />
           </div>
           <div className="flex flex-col min-w-0 flex-1 leading-tight">
-            <span className="text-[14px] font-semibold text-[var(--nex-text-strong)] truncate">
-              {inv.gangName} <span className="text-[var(--nex-text-dim)] font-medium">[{inv.tag}]</span>
+            <span className="text-[14px] font-semibold text-[var(--nexdev-text-strong)] truncate">
+              {inv.gangName} <span className="text-[var(--nexdev-text-dim)] font-medium">[{inv.tag}]</span>
             </span>
-            <span className="text-[12px] text-[var(--nex-text-dim)] tabular-nums">
+            <span className="text-[12px] text-[var(--nexdev-text-dim)] tabular-nums">
               {t('invites.invited_by')} {inv.by} · {t('invites.expires')} {fmtTime(inv.expiresIn - elapsed)}
             </span>
           </div>
@@ -622,12 +622,12 @@ function TurfMap({ zones, selected, onSelect }) {
   }
 
   const mapBtn =
-    'flex h-7 w-7 items-center justify-center rounded-[var(--nex-radius)] border border-[var(--nex-border)] bg-[var(--nex-bg-alt)] text-[var(--nex-text)] cursor-pointer hover:bg-[var(--nex-surface-2)] hover:text-[var(--nex-text-strong)] transition-colors'
+    'flex h-7 w-7 items-center justify-center rounded-[var(--nexdev-radius)] border border-[var(--nexdev-border)] bg-[var(--nexdev-bg-alt)] text-[var(--nexdev-text)] cursor-pointer hover:bg-[var(--nexdev-surface-2)] hover:text-[var(--nexdev-text-strong)] transition-colors'
 
   return (
     <div
       ref={boxRef}
-      className="relative h-full w-full overflow-hidden rounded-[var(--nex-radius)] border border-[var(--nex-surface-2)] bg-[var(--nex-screen-2)]"
+      className="relative h-full w-full overflow-hidden rounded-[var(--nexdev-radius)] border border-[var(--nexdev-surface-2)] bg-[var(--nexdev-screen-2)]"
     >
       <svg
         viewBox={`${view.x} ${view.y} ${view.w} ${vh(view.w)}`}
@@ -644,7 +644,7 @@ function TurfMap({ zones, selected, onSelect }) {
           width={VW}
           height={VH}
           preserveAspectRatio="none"
-          style={{ filter: 'var(--nex-map-filter)' }}
+          style={{ filter: 'var(--nexdev-map-filter)' }}
         />
         {zones.map((z) => {
           const x = ux(z.x)
@@ -653,7 +653,7 @@ function TurfMap({ zones, selected, onSelect }) {
           const isSel = selected === z.id
           const col = z.owner && z.owner.color
             ? `rgb(${z.owner.color.r},${z.owner.color.g},${z.owner.color.b})`
-            : 'var(--nex-accent)'
+            : 'var(--nexdev-accent)'
           const fillOpacity = z.owner ? (z.mine ? 0.3 + z.heat * 0.35 : 0.18 + z.heat * 0.3) : 0.05
           return (
             <g
@@ -673,7 +673,7 @@ function TurfMap({ zones, selected, onSelect }) {
                 strokeOpacity={z.owner || isSel ? 1 : 0.55}
                 strokeWidth={(isSel ? 2.5 : 1.5) * k}
                 strokeDasharray={z.owner ? undefined : `${5 * k} ${5 * k}`}
-                style={{ fill: col, stroke: isSel ? 'var(--nex-accent)' : col }}
+                style={{ fill: col, stroke: isSel ? 'var(--nexdev-accent)' : col }}
               />
               {z.mine && !isSel && (
                 <circle
@@ -682,7 +682,7 @@ function TurfMap({ zones, selected, onSelect }) {
                   r={r + 3 * k}
                   strokeOpacity="0.85"
                   strokeWidth={1.25 * k}
-                  style={{ fill: 'none', stroke: 'var(--nex-accent)' }}
+                  style={{ fill: 'none', stroke: 'var(--nexdev-accent)' }}
                 />
               )}
               <text
@@ -697,9 +697,9 @@ function TurfMap({ zones, selected, onSelect }) {
                 className="pointer-events-none select-none"
                 style={{
                   fill: z.mine || isSel
-                    ? 'var(--nex-accent)'
-                    : z.owner ? 'var(--nex-text-strong)' : 'var(--nex-text)',
-                  stroke: 'var(--nex-screen)',
+                    ? 'var(--nexdev-accent)'
+                    : z.owner ? 'var(--nexdev-text-strong)' : 'var(--nexdev-text)',
+                  stroke: 'var(--nexdev-screen)',
                 }}
               >
                 {z.owner ? z.owner.tag : '·'}
@@ -745,10 +745,10 @@ function TurfsTab({ turf, t, busy, act, currency }) {
               <div
                 key={z.id}
                 onClick={() => setSelected(isSel ? null : z.id)}
-                className={`rounded-[var(--nex-radius)] border px-3 py-2 cursor-pointer transition-colors ${
+                className={`rounded-[var(--nexdev-radius)] border px-3 py-2 cursor-pointer transition-colors ${
                   isSel
-                    ? 'border-[var(--nex-text-dim)] bg-[var(--nex-surface-2)]'
-                    : 'border-[var(--nex-border)] bg-[var(--nex-surface)] hover:bg-[var(--nex-surface-2)]'
+                    ? 'border-[var(--nexdev-text-dim)] bg-[var(--nexdev-surface-2)]'
+                    : 'border-[var(--nexdev-border)] bg-[var(--nexdev-surface)] hover:bg-[var(--nexdev-surface-2)]'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
@@ -758,16 +758,16 @@ function TurfsTab({ turf, t, busy, act, currency }) {
                       style={{
                         background: z.owner && z.owner.color
                           ? `rgb(${z.owner.color.r},${z.owner.color.g},${z.owner.color.b})`
-                          : 'var(--nex-text-faint)',
+                          : 'var(--nexdev-text-faint)',
                       }}
                     />
-                    <span className="text-[13px] font-semibold text-[var(--nex-text-strong)] truncate">{z.label}</span>
+                    <span className="text-[13px] font-semibold text-[var(--nexdev-text-strong)] truncate">{z.label}</span>
                   </span>
-                  <span className="text-[12px] text-[var(--nex-text-dim)] tabular-nums flex-shrink-0">
+                  <span className="text-[12px] text-[var(--nexdev-text-dim)] tabular-nums flex-shrink-0">
                     {Math.round(z.heat * 100)}%
                   </span>
                 </div>
-                <span className="text-[11px] text-[var(--nex-text-dim)] block truncate">
+                <span className="text-[11px] text-[var(--nexdev-text-dim)] block truncate">
                   {z.owner
                     ? z.mine
                       ? t('turfs.your_turf')
@@ -776,21 +776,21 @@ function TurfsTab({ turf, t, busy, act, currency }) {
                   {z.custom ? ` · ${t('turfs.claimed_turf')}` : ''}
                 </span>
                 {isSel && (arr(z.standings).length > 0 || (z.custom && z.mineCreated && custom.canManage)) && (
-                  <div className="flex flex-col gap-1 border-t border-[var(--nex-border)] mt-2 pt-2">
+                  <div className="flex flex-col gap-1 border-t border-[var(--nexdev-border)] mt-2 pt-2">
                     {arr(z.standings).map((s) => (
                       <div key={s.id} className="flex items-center gap-2">
-                        <span className="w-10 text-[11px] font-semibold text-[var(--nex-text)] truncate">[{s.tag}]</span>
-                        <div className="flex-1 h-1.5 rounded-full bg-[var(--nex-bg)] overflow-hidden">
+                        <span className="w-10 text-[11px] font-semibold text-[var(--nexdev-text)] truncate">[{s.tag}]</span>
+                        <div className="flex-1 h-1.5 rounded-full bg-[var(--nexdev-bg)] overflow-hidden">
                           <div
                             className="h-full rounded-full"
                             style={{
                               width: `${Math.min(100, (s.pts / s.max) * 100)}%`,
-                              background: s.color ? `rgb(${s.color.r},${s.color.g},${s.color.b})` : 'var(--nex-accent)',
+                              background: s.color ? `rgb(${s.color.r},${s.color.g},${s.color.b})` : 'var(--nexdev-accent)',
                               opacity: z.owner && s.id === z.owner.id ? 1 : 0.45,
                             }}
                           />
                         </div>
-                        <span className="w-7 text-right text-[11px] text-[var(--nex-text-dim)] tabular-nums">{s.pts}</span>
+                        <span className="w-7 text-right text-[11px] text-[var(--nexdev-text-dim)] tabular-nums">{s.pts}</span>
                       </div>
                     ))}
                     {z.custom && z.mineCreated && custom.canManage && (
@@ -821,7 +821,7 @@ function TurfsTab({ turf, t, busy, act, currency }) {
         </div>
 
         {custom.enabled && custom.canManage && (
-          <div className="flex-shrink-0 flex flex-col gap-1.5 border-t border-[var(--nex-surface-2)] mt-2 pt-2.5">
+          <div className="flex-shrink-0 flex flex-col gap-1.5 border-t border-[var(--nexdev-surface-2)] mt-2 pt-2.5">
             {custom.canCreate ? (
               <>
                 <TextInput
@@ -841,14 +841,14 @@ function TurfsTab({ turf, t, busy, act, currency }) {
                   {t('turfs.claim_submit')}
                   {custom.cost > 0 && <span className="tabular-nums">· {currency}{custom.cost}</span>}
                 </PrimaryButton>
-                <p className="text-[11px] leading-snug text-[var(--nex-text-dim)]">{t('turfs.claim_hint')}</p>
+                <p className="text-[11px] leading-snug text-[var(--nexdev-text-dim)]">{t('turfs.claim_hint')}</p>
               </>
             ) : (
-              <p className="text-[11px] leading-snug text-[var(--nex-text-dim)]">{t('turfs.claim_limit')}</p>
+              <p className="text-[11px] leading-snug text-[var(--nexdev-text-dim)]">{t('turfs.claim_limit')}</p>
             )}
           </div>
         )}
-        <p className="pt-2 text-[11px] leading-relaxed text-[var(--nex-text-dim)] flex-shrink-0">{t('turfs.hint')}</p>
+        <p className="pt-2 text-[11px] leading-relaxed text-[var(--nexdev-text-dim)] flex-shrink-0">{t('turfs.hint')}</p>
       </div>
     </div>
   )
@@ -866,15 +866,15 @@ function WarCard({ war, t, elapsed, busy, act, canWar }) {
     : `${t('wars.expires')} ${fmtTime(war.expiresIn - elapsed)}`
 
   return (
-    <Card className={`p-4 flex items-center gap-3 ${active ? 'border-[var(--nex-text-dim)]' : ''}`}>
-      <div className="flex h-9 w-9 items-center justify-center rounded-[var(--nex-radius)] bg-[var(--nex-bg)] border border-[var(--nex-surface-2)] text-[var(--nex-text)] flex-shrink-0">
+    <Card className={`p-4 flex items-center gap-3 ${active ? 'border-[var(--nexdev-text-dim)]' : ''}`}>
+      <div className="flex h-9 w-9 items-center justify-center rounded-[var(--nexdev-radius)] bg-[var(--nexdev-bg)] border border-[var(--nexdev-surface-2)] text-[var(--nexdev-text)] flex-shrink-0">
         <Icon name={active ? 'swords' : 'flag'} className="w-[18px] h-[18px]" strokeWidth={1.75} />
       </div>
       <div className="flex flex-col min-w-0 flex-1 leading-tight">
-        <span className="text-[14px] font-semibold text-[var(--nex-text-strong)] truncate">
-          {war.other.name} <span className="text-[var(--nex-text-dim)] font-medium">[{war.other.tag}]</span>
+        <span className="text-[14px] font-semibold text-[var(--nexdev-text-strong)] truncate">
+          {war.other.name} <span className="text-[var(--nexdev-text-dim)] font-medium">[{war.other.tag}]</span>
         </span>
-        <span className="text-[12px] text-[var(--nex-text-dim)] tabular-nums">
+        <span className="text-[12px] text-[var(--nexdev-text-dim)] tabular-nums">
           {active
             ? `${t('wars.kills')} ${war.myKills} : ${war.theirKills} · ${timeLeft}`
             : `${t('wars.proposed_by')} ${war.proposedBy} · ${timeLeft}`}
@@ -937,20 +937,20 @@ function WarsTab({ turf, t, busy, act }) {
   return (
     <div className="flex flex-col gap-4">
       {!turf.canWar && (
-        <p className="px-1 text-[12px] leading-relaxed text-[var(--nex-text-dim)]">{t('wars.no_permission_hint')}</p>
+        <p className="px-1 text-[12px] leading-relaxed text-[var(--nexdev-text-dim)]">{t('wars.no_permission_hint')}</p>
       )}
 
       {sections.length === 0 && (
         <Card className="p-5 flex flex-col items-center gap-2 text-center">
-          <Icon name="swords" className="w-6 h-6 text-[var(--nex-text-faint)]" strokeWidth={1.5} />
-          <span className="text-[13px] font-semibold text-[var(--nex-text-strong)]">{t('wars.no_wars')}</span>
-          <span className="text-[12px] text-[var(--nex-text-dim)]">{t('wars.no_wars_hint')}</span>
+          <Icon name="swords" className="w-6 h-6 text-[var(--nexdev-text-faint)]" strokeWidth={1.5} />
+          <span className="text-[13px] font-semibold text-[var(--nexdev-text-strong)]">{t('wars.no_wars')}</span>
+          <span className="text-[12px] text-[var(--nexdev-text-dim)]">{t('wars.no_wars_hint')}</span>
         </Card>
       )}
 
       {sections.map((s) => (
         <div key={s.key} className="flex flex-col gap-2">
-          <span className="px-1 text-[12px] font-medium text-[var(--nex-text-dim)]">{s.label}</span>
+          <span className="px-1 text-[12px] font-medium text-[var(--nexdev-text-dim)]">{s.label}</span>
           {s.wars.map((w) => (
             <WarCard
               key={w.id}
@@ -968,19 +968,19 @@ function WarsTab({ turf, t, busy, act }) {
 
       {turf.canWar && (
         <div className="flex flex-col gap-2">
-          <span className="px-1 text-[12px] font-medium text-[var(--nex-text-dim)]">{t('wars.declare')}</span>
+          <span className="px-1 text-[12px] font-medium text-[var(--nexdev-text-dim)]">{t('wars.declare')}</span>
           {rivals.length === 0 ? (
-            <p className="px-1 text-[12px] text-[var(--nex-text-dim)]">{t('wars.no_rivals')}</p>
+            <p className="px-1 text-[12px] text-[var(--nexdev-text-dim)]">{t('wars.no_rivals')}</p>
           ) : (
             rivals.map((r) => {
               const declareKey = `declare:${r.id}`
               return (
                 <Card key={r.id} className="p-3 flex items-center gap-3">
                   <div className="flex flex-col min-w-0 flex-1 leading-tight">
-                    <span className="text-[14px] font-semibold text-[var(--nex-text-strong)] truncate">
-                      {r.name} <span className="text-[var(--nex-text-dim)] font-medium">[{r.tag}]</span>
+                    <span className="text-[14px] font-semibold text-[var(--nexdev-text-strong)] truncate">
+                      {r.name} <span className="text-[var(--nexdev-text-dim)] font-medium">[{r.tag}]</span>
                     </span>
-                    {r.status && <span className="text-[12px] text-[var(--nex-text-dim)]">{statusLabel[r.status] || r.status}</span>}
+                    {r.status && <span className="text-[12px] text-[var(--nexdev-text-dim)]">{statusLabel[r.status] || r.status}</span>}
                   </div>
                   {!r.status && (
                     <OutlineButton
@@ -996,7 +996,7 @@ function WarsTab({ turf, t, busy, act }) {
               )
             })
           )}
-          <p className="px-1 text-[12px] leading-relaxed text-[var(--nex-text-dim)]">{t('wars.declare_hint')}</p>
+          <p className="px-1 text-[12px] leading-relaxed text-[var(--nexdev-text-dim)]">{t('wars.declare_hint')}</p>
         </div>
       )}
     </div>
@@ -1014,8 +1014,8 @@ function BankTab({ gang, t, busy, act, currency }) {
     <div className="flex min-h-full flex-col gap-4">
       <Card className="p-4 flex items-center justify-between gap-4 flex-wrap">
         <div className="flex flex-col leading-tight">
-          <span className="text-[12px] text-[var(--nex-text-dim)]">{t('bank.balance')}</span>
-          <span className="text-[22px] font-bold text-[var(--nex-text-strong)] tabular-nums">{fmtMoney(gang.bank, currency)}</span>
+          <span className="text-[12px] text-[var(--nexdev-text-dim)]">{t('bank.balance')}</span>
+          <span className="text-[22px] font-bold text-[var(--nexdev-text-strong)] tabular-nums">{fmtMoney(gang.bank, currency)}</span>
         </div>
         {(gang.myPerms.deposit || gang.myPerms.withdraw) && (
           <div className="flex items-center gap-2">
@@ -1054,23 +1054,23 @@ function BankTab({ gang, t, busy, act, currency }) {
       </Card>
 
       <div className="flex min-h-0 flex-1 flex-col gap-1.5">
-        <span className="px-1 text-[12px] font-medium text-[var(--nex-text-dim)]">{t('bank.history')}</span>
-        {arr(gang.tx).length === 0 && <p className="px-1 text-[12px] text-[var(--nex-text-dim)]">{t('bank.empty')}</p>}
+        <span className="px-1 text-[12px] font-medium text-[var(--nexdev-text-dim)]">{t('bank.history')}</span>
+        {arr(gang.tx).length === 0 && <p className="px-1 text-[12px] text-[var(--nexdev-text-dim)]">{t('bank.empty')}</p>}
         {arr(gang.tx).map((x, i) => (
           <Card key={i} className="px-3 py-2 flex items-center gap-3">
             <span
               className={`text-[13px] font-bold tabular-nums w-24 flex-shrink-0 ${
-                x.amount >= 0 ? 'text-[var(--nex-text-strong)]' : 'text-[var(--nex-text-dim)]'
+                x.amount >= 0 ? 'text-[var(--nexdev-text-strong)]' : 'text-[var(--nexdev-text-dim)]'
               }`}
             >
               {x.amount >= 0 ? '+' : '−'}{fmtMoney(Math.abs(x.amount), currency)}
             </span>
-            <span className="text-[12px] text-[var(--nex-text)] flex-1 truncate">
+            <span className="text-[12px] text-[var(--nexdev-text)] flex-1 truncate">
               {kindLabel(x.kind)}
               {x.by ? ` · ${x.by}` : ''}
             </span>
-            <span className="text-[11px] text-[var(--nex-text-faint)] tabular-nums flex-shrink-0">{fmtMoney(x.bal, currency)}</span>
-            <span className="text-[11px] text-[var(--nex-text-faint)] tabular-nums w-10 text-right flex-shrink-0">{timeAgo(x.t)}</span>
+            <span className="text-[11px] text-[var(--nexdev-text-faint)] tabular-nums flex-shrink-0">{fmtMoney(x.bal, currency)}</span>
+            <span className="text-[11px] text-[var(--nexdev-text-faint)] tabular-nums w-10 text-right flex-shrink-0">{timeAgo(x.t)}</span>
           </Card>
         ))}
       </div>
@@ -1089,7 +1089,7 @@ function MissionsTab({ ops, t, busy, act, currency }) {
   const elapsed = (now - receivedAt) / 1000
 
   if (!ops.missionsEnabled) {
-    return <p className="px-1 text-[12px] text-[var(--nex-text-dim)]">{t('missions.disabled')}</p>
+    return <p className="px-1 text-[12px] text-[var(--nexdev-text-dim)]">{t('missions.disabled')}</p>
   }
   const cooldown = Math.max(0, ops.cooldown - elapsed)
   const stageLabel = (s) => {
@@ -1099,25 +1099,25 @@ function MissionsTab({ ops, t, busy, act, currency }) {
 
   return (
     <div className="flex min-h-full flex-col gap-4">
-      {!ops.canMissions && <p className="px-1 text-[12px] text-[var(--nex-text-dim)]">{t('missions.no_permission_hint')}</p>}
+      {!ops.canMissions && <p className="px-1 text-[12px] text-[var(--nexdev-text-dim)]">{t('missions.no_permission_hint')}</p>}
 
       {ops.active ? (
         <Card className="p-4 flex flex-col gap-2.5">
           <div className="flex items-center justify-between gap-3">
             <div className="flex flex-col leading-tight min-w-0">
-              <span className="text-[14px] font-semibold text-[var(--nex-text-strong)] truncate">{ops.active.label}</span>
-              <span className="text-[12px] text-[var(--nex-text-dim)]">
+              <span className="text-[14px] font-semibold text-[var(--nexdev-text-strong)] truncate">{ops.active.label}</span>
+              <span className="text-[12px] text-[var(--nexdev-text-dim)]">
                 {stageLabel(ops.active.stage)} · {t('missions.started_by')} {ops.active.starter}
               </span>
             </div>
-            <span className="text-[14px] font-semibold text-[var(--nex-text-strong)] tabular-nums flex-shrink-0">
+            <span className="text-[14px] font-semibold text-[var(--nexdev-text-strong)] tabular-nums flex-shrink-0">
               {fmtTime(Math.max(0, ops.active.timeLeft - elapsed))}
             </span>
           </div>
-          <div className="flex items-center justify-between border-t border-[var(--nex-border)] pt-2.5">
-            <span className="text-[13px] text-[var(--nex-text-dim)]">
+          <div className="flex items-center justify-between border-t border-[var(--nexdev-border)] pt-2.5">
+            <span className="text-[13px] text-[var(--nexdev-text-dim)]">
               {t('missions.reward')}{' '}
-              <span className="text-[var(--nex-text-strong)] font-semibold tabular-nums">{fmtMoney(ops.active.reward, currency)}</span>
+              <span className="text-[var(--nexdev-text-strong)] font-semibold tabular-nums">{fmtMoney(ops.active.reward, currency)}</span>
             </span>
             {ops.canMissions && (
               <OutlineButton
@@ -1133,28 +1133,28 @@ function MissionsTab({ ops, t, busy, act, currency }) {
       ) : (
         <>
           {cooldown > 0 && (
-            <p className="px-1 text-[12px] text-[var(--nex-text-dim)] tabular-nums">
+            <p className="px-1 text-[12px] text-[var(--nexdev-text-dim)] tabular-nums">
               {t('missions.cooldown')} {fmtTime(cooldown)}
             </p>
           )}
           <div className="flex items-center justify-between px-1">
-            <span className="text-[12px] font-medium text-[var(--nex-text-dim)]">{t('missions.offers')}</span>
-            <span className="text-[11px] text-[var(--nex-text-faint)] tabular-nums">
+            <span className="text-[12px] font-medium text-[var(--nexdev-text-dim)]">{t('missions.offers')}</span>
+            <span className="text-[11px] text-[var(--nexdev-text-faint)] tabular-nums">
               {t('missions.resets')} {fmtTime(Math.max(0, ops.offerResetIn - elapsed))}
             </span>
           </div>
           {arr(ops.offers).map((o) => (
             <Card key={o.id} className="p-3.5 flex items-center gap-3">
-              <div className="flex h-9 w-9 items-center justify-center rounded-[var(--nex-radius)] bg-[var(--nex-bg)] border border-[var(--nex-surface-2)] text-[var(--nex-text)] flex-shrink-0">
+              <div className="flex h-9 w-9 items-center justify-center rounded-[var(--nexdev-radius)] bg-[var(--nexdev-bg)] border border-[var(--nexdev-surface-2)] text-[var(--nexdev-text)] flex-shrink-0">
                 <Icon name="briefcase" className="w-[18px] h-[18px]" strokeWidth={1.75} />
               </div>
               <div className="flex flex-col min-w-0 flex-1 leading-tight">
-                <span className="text-[14px] font-semibold text-[var(--nex-text-strong)] truncate">{o.label}</span>
-                <span className="text-[12px] text-[var(--nex-text-dim)] truncate">{o.desc}</span>
+                <span className="text-[14px] font-semibold text-[var(--nexdev-text-strong)] truncate">{o.label}</span>
+                <span className="text-[12px] text-[var(--nexdev-text-dim)] truncate">{o.desc}</span>
               </div>
               <div className="flex flex-col items-end leading-tight flex-shrink-0">
-                <span className="text-[13px] font-semibold text-[var(--nex-text-strong)] tabular-nums">{fmtMoney(o.reward, currency)}</span>
-                <span className="text-[11px] text-[var(--nex-text-dim)]">+{o.rep} rep</span>
+                <span className="text-[13px] font-semibold text-[var(--nexdev-text-strong)] tabular-nums">{fmtMoney(o.reward, currency)}</span>
+                <span className="text-[11px] text-[var(--nexdev-text-dim)]">+{o.rep} rep</span>
               </div>
               {ops.canMissions && (
                 <PrimaryButton
@@ -1193,25 +1193,25 @@ function ContractsTab({ ops, t, busy, act, currency }) {
     <div className="flex min-h-full flex-col gap-4">
       {ops.contractsEnabled && ops.canContracts && (
         <Card className="p-4 flex flex-col gap-3">
-          <span className="text-[13px] font-semibold text-[var(--nex-text-strong)]">{t('contracts.place')}</span>
+          <span className="text-[13px] font-semibold text-[var(--nexdev-text-strong)]">{t('contracts.place')}</span>
           <div className="flex gap-3">
             <div className="flex flex-col gap-1.5 w-32">
-              <span className="text-[12px] font-medium text-[var(--nex-text-dim)]">{t('contracts.target')}</span>
+              <span className="text-[12px] font-medium text-[var(--nexdev-text-dim)]">{t('contracts.target')}</span>
               <TextInput value={target} onChange={(v) => setTarget(v.replace(/[^0-9]/g, ''))} placeholder="#" />
             </div>
             <div className="flex flex-col gap-1.5 w-36">
-              <span className="text-[12px] font-medium text-[var(--nex-text-dim)]">
+              <span className="text-[12px] font-medium text-[var(--nexdev-text-dim)]">
                 {t('contracts.reward')} (min {fmtMoney(ops.contractMin, currency)})
               </span>
               <TextInput value={reward} onChange={(v) => setReward(v.replace(/[^0-9]/g, ''))} placeholder="0" />
             </div>
             <div className="flex flex-col gap-1.5 flex-1">
-              <span className="text-[12px] font-medium text-[var(--nex-text-dim)]">{t('contracts.reason')}</span>
+              <span className="text-[12px] font-medium text-[var(--nexdev-text-dim)]">{t('contracts.reason')}</span>
               <TextInput value={reason} onChange={setReason} maxLength={80} placeholder="…" />
             </div>
           </div>
-          <div className="flex items-center justify-between border-t border-[var(--nex-border)] pt-3">
-            <span className="text-[11px] text-[var(--nex-text-dim)] flex-1 pr-4">{t('contracts.escrow_hint')}</span>
+          <div className="flex items-center justify-between border-t border-[var(--nexdev-border)] pt-3">
+            <span className="text-[11px] text-[var(--nexdev-text-dim)] flex-1 pr-4">{t('contracts.escrow_hint')}</span>
             <PrimaryButton
               small
               disabled={!valid || busy !== null}
@@ -1228,26 +1228,26 @@ function ContractsTab({ ops, t, busy, act, currency }) {
           </div>
         </Card>
       )}
-      {!ops.canContracts && <p className="px-1 text-[12px] text-[var(--nex-text-dim)]">{t('contracts.no_permission_hint')}</p>}
+      {!ops.canContracts && <p className="px-1 text-[12px] text-[var(--nexdev-text-dim)]">{t('contracts.no_permission_hint')}</p>}
 
       <div className="flex flex-col gap-1.5">
-        <span className="px-1 text-[12px] font-medium text-[var(--nex-text-dim)]">{t('contracts.open')}</span>
-        {arr(ops.contracts).length === 0 && <p className="px-1 text-[12px] text-[var(--nex-text-dim)]">{t('contracts.none')}</p>}
+        <span className="px-1 text-[12px] font-medium text-[var(--nexdev-text-dim)]">{t('contracts.open')}</span>
+        {arr(ops.contracts).length === 0 && <p className="px-1 text-[12px] text-[var(--nexdev-text-dim)]">{t('contracts.none')}</p>}
         {arr(ops.contracts).map((c) => {
           const cancelKey = `ccancel:${c.id}`
           return (
             <Card key={c.id} className="p-3 flex items-center gap-3">
-              <div className="flex h-9 w-9 items-center justify-center rounded-[var(--nex-radius)] bg-[var(--nex-bg)] border border-[var(--nex-surface-2)] text-[var(--nex-text)] flex-shrink-0">
+              <div className="flex h-9 w-9 items-center justify-center rounded-[var(--nexdev-radius)] bg-[var(--nexdev-bg)] border border-[var(--nexdev-surface-2)] text-[var(--nexdev-text)] flex-shrink-0">
                 <Icon name="crosshair" className="w-[18px] h-[18px]" strokeWidth={1.75} />
               </div>
               <div className="flex flex-col min-w-0 flex-1 leading-tight">
-                <span className="text-[14px] font-semibold text-[var(--nex-text-strong)] truncate">
+                <span className="text-[14px] font-semibold text-[var(--nexdev-text-strong)] truncate">
                   {c.targetName}
-                  <span className="ml-2 text-[13px] font-semibold text-[var(--nex-text)] tabular-nums">
+                  <span className="ml-2 text-[13px] font-semibold text-[var(--nexdev-text)] tabular-nums">
                     {fmtMoney(c.reward, currency)}
                   </span>
                 </span>
-                <span className="text-[12px] text-[var(--nex-text-dim)] truncate">
+                <span className="text-[12px] text-[var(--nexdev-text-dim)] truncate">
                   {c.reason} · {t('contracts.by')} [{c.by}] · {t('contracts.expires')}{' '}
                   {fmtLong(Math.max(0, c.expiresIn - elapsed))}
                 </span>
@@ -1285,8 +1285,8 @@ function LogsTab({ gang, t }) {
       onClick={() => setFilter(id)}
       className={`px-2.5 py-1 rounded-full text-[11px] font-medium cursor-pointer select-none border transition-colors ${
         filter === id
-          ? 'bg-[var(--nex-accent)] text-[var(--nex-accent-ink)] border-[var(--nex-accent)]'
-          : 'bg-[var(--nex-surface)] text-[var(--nex-text-dim)] border-[var(--nex-border)] hover:text-[var(--nex-text-strong)]'
+          ? 'bg-[var(--nexdev-accent)] text-[var(--nexdev-accent-ink)] border-[var(--nexdev-accent)]'
+          : 'bg-[var(--nexdev-surface)] text-[var(--nexdev-text-dim)] border-[var(--nexdev-border)] hover:text-[var(--nexdev-text-strong)]'
       }`}
     >
       {text}
@@ -1298,15 +1298,15 @@ function LogsTab({ gang, t }) {
         {chip('all', t('logs.all'))}
         {kinds.map((k) => chip(k, label(k)))}
       </div>
-      {shown.length === 0 && <p className="px-1 text-[12px] text-[var(--nex-text-dim)]">{t('logs.empty')}</p>}
+      {shown.length === 0 && <p className="px-1 text-[12px] text-[var(--nexdev-text-dim)]">{t('logs.empty')}</p>}
       <div className="flex min-h-0 flex-1 flex-col gap-1.5">
         {shown.map((l, i) => (
           <Card key={i} className="px-3 py-2 flex items-center gap-2.5">
-            <span className="nex-surface-flat rounded-[var(--nex-radius)] border border-[var(--nex-border)] px-2 py-0.5 text-[11px] font-medium capitalize text-[var(--nex-text-dim)] w-[86px] text-center flex-shrink-0">
+            <span className="nexdev-surface-flat rounded-[var(--nexdev-radius)] border border-[var(--nexdev-border)] px-2 py-0.5 text-[11px] font-medium capitalize text-[var(--nexdev-text-dim)] w-[86px] text-center flex-shrink-0">
               {label(l.kind)}
             </span>
-            <span className="text-[12px] text-[var(--nex-text)] flex-1">{l.text}</span>
-            <span className="text-[11px] text-[var(--nex-text-faint)] tabular-nums flex-shrink-0">{timeAgo(l.t)}</span>
+            <span className="text-[12px] text-[var(--nexdev-text)] flex-1">{l.text}</span>
+            <span className="text-[11px] text-[var(--nexdev-text-faint)] tabular-nums flex-shrink-0">{timeAgo(l.t)}</span>
           </Card>
         ))}
       </div>
@@ -1343,13 +1343,13 @@ function RanksTab({ gang, t, busy, act }) {
 
   return (
     <div className="flex min-h-full flex-col gap-4">
-      <p className="px-1 text-[12px] leading-relaxed text-[var(--nex-text-dim)]">{t('ranks.hint')}</p>
+      <p className="px-1 text-[12px] leading-relaxed text-[var(--nexdev-text-dim)]">{t('ranks.hint')}</p>
       {ranks.map((r, i) => {
         const isBoss = i === ranks.length - 1
         return (
           <Card key={i} className="p-3 flex flex-col gap-2">
             <div className="flex items-center gap-2.5">
-              <span className="w-6 text-center text-[12px] font-semibold text-[var(--nex-text-faint)] tabular-nums flex-shrink-0">
+              <span className="w-6 text-center text-[12px] font-semibold text-[var(--nexdev-text-faint)] tabular-nums flex-shrink-0">
                 {i + 1}
               </span>
               <TextInput
@@ -1359,7 +1359,7 @@ function RanksTab({ gang, t, busy, act }) {
                 placeholder={t('ranks.name_placeholder')}
                 className="w-44"
               />
-              {isBoss && <Icon name="crown" className="w-4 h-4 text-[var(--nex-text)]" strokeWidth={1.75} />}
+              {isBoss && <Icon name="crown" className="w-4 h-4 text-[var(--nexdev-text)]" strokeWidth={1.75} />}
               <span className="flex-1" />
               {!isBoss && ranks.length > 2 && (
                 <OutlineButton small muted disabled={busy !== null} onClick={() => removeRank(i)}>
@@ -1376,8 +1376,8 @@ function RanksTab({ gang, t, busy, act }) {
                     onClick={isBoss ? undefined : () => togglePerm(i, key)}
                     className={`px-2 py-0.5 rounded-full text-[10.5px] font-medium select-none border transition-colors ${
                       on
-                        ? 'bg-[var(--nex-accent)] text-[var(--nex-accent-ink)] border-[var(--nex-accent)]'
-                        : 'bg-[var(--nex-bg)] text-[var(--nex-text-dim)] border-[var(--nex-border)] hover:text-[var(--nex-text-strong)]'
+                        ? 'bg-[var(--nexdev-accent)] text-[var(--nexdev-accent-ink)] border-[var(--nexdev-accent)]'
+                        : 'bg-[var(--nexdev-bg)] text-[var(--nexdev-text-dim)] border-[var(--nexdev-border)] hover:text-[var(--nexdev-text-strong)]'
                     } ${isBoss ? 'opacity-60' : 'cursor-pointer'}`}
                   >
                     {t(`ranks.perm_${key}`)}
@@ -1482,24 +1482,24 @@ export default function GangPanel({ data, t, onClose, dispatch, initialTab }) {
   return (
 
     <div className="pointer-events-auto h-full w-full">
-      <div className="relative flex h-full w-full flex-col overflow-hidden bg-[var(--nex-bg-alt)] text-[var(--nex-text)]">
+      <div className="relative flex h-full w-full flex-col overflow-hidden bg-[var(--nexdev-bg-alt)] text-[var(--nexdev-text)]">
 
-        <div className="nex-sweep" />
+        <div className="nexdev-sweep" />
 
         <div
-          className="nex-glass relative z-10 flex items-center justify-between h-[70px] px-6 flex-shrink-0 border-b border-[var(--nex-border)]"
+          className="nexdev-glass relative z-10 flex items-center justify-between h-[70px] px-6 flex-shrink-0 border-b border-[var(--nexdev-border)]"
           style={{
-            backgroundColor: 'var(--nex-bg)',
-            backgroundImage: 'var(--nex-sheen)',
+            backgroundColor: 'var(--nexdev-bg)',
+            backgroundImage: 'var(--nexdev-sheen)',
             boxShadow: '0 1px 0 rgba(0,0,0,.35), 0 8px 20px -14px rgba(0,0,0,.7)',
           }}
         >
           <div className="flex items-center gap-2.5">
-            <div className="flex h-8 w-8 items-center justify-center rounded-[var(--nex-radius)] bg-[var(--nex-surface)] border border-[var(--nex-border)] text-[var(--nex-text-strong)]">
+            <div className="flex h-8 w-8 items-center justify-center rounded-[var(--nexdev-radius)] bg-[var(--nexdev-surface)] border border-[var(--nexdev-border)] text-[var(--nexdev-text-strong)]">
               <Icon name="shield" className="w-[18px] h-[18px]" strokeWidth={1.75} />
             </div>
             <div className="flex flex-col leading-tight">
-              <span className="flex items-center gap-2 text-[14px] font-semibold text-[var(--nex-text-strong)] whitespace-nowrap">
+              <span className="flex items-center gap-2 text-[14px] font-semibold text-[var(--nexdev-text-strong)] whitespace-nowrap">
                 {inGang ? gang.name : t('title')}
                 {inGang && gang.color && (
                   <span
@@ -1508,7 +1508,7 @@ export default function GangPanel({ data, t, onClose, dispatch, initialTab }) {
                   />
                 )}
               </span>
-              <span className="text-[11px] text-[var(--nex-text-dim)] whitespace-nowrap">
+              <span className="text-[11px] text-[var(--nexdev-text-dim)] whitespace-nowrap">
                 {inGang ? `[${gang.tag}] · ${gang.ranks[gang.myRank - 1] || ''}` : t('no_gang_title')}
               </span>
             </div>
@@ -1519,9 +1519,9 @@ export default function GangPanel({ data, t, onClose, dispatch, initialTab }) {
         <div className="flex flex-1 min-h-0">
 
           <div
-            className="w-[264px] flex-shrink-0 flex flex-col p-3 border-r border-[var(--nex-border)]"
+            className="w-[264px] flex-shrink-0 flex flex-col p-3 border-r border-[var(--nexdev-border)]"
             style={{
-              backgroundColor: 'var(--nex-bg)',
+              backgroundColor: 'var(--nexdev-bg)',
               boxShadow: 'inset -1px 0 0 rgba(0,0,0,.28), 6px 0 18px -14px rgba(0,0,0,.75)',
             }}
           >
@@ -1542,7 +1542,7 @@ export default function GangPanel({ data, t, onClose, dispatch, initialTab }) {
           <div className="relative flex-1 flex flex-col min-w-0">
             <div
               key={shownTab}
-              className={`${tabAnim === 'out' ? 'nex-tab-out' : 'nex-tab-in'} flex-1 overflow-y-auto [scrollbar-gutter:stable] px-7 pt-6 pb-5 flex flex-col gap-4 min-h-0`}
+              className={`${tabAnim === 'out' ? 'nexdev-tab-out' : 'nexdev-tab-in'} flex-1 overflow-y-auto [scrollbar-gutter:stable] px-7 pt-6 pb-5 flex flex-col gap-4 min-h-0`}
             >
               {inGang && shownTab === 'dashboard' && <DashboardTab gang={gang} t={t} currency={data.currency} />}
               {inGang && shownTab === 'members' && (
@@ -1585,13 +1585,13 @@ export default function GangPanel({ data, t, onClose, dispatch, initialTab }) {
               )}
             </div>
 
-            <div className="flex items-center justify-between gap-3 px-5 py-3.5 border-t border-[var(--nex-surface-2)]">
-              <span className="text-[13px] font-medium text-[var(--nex-text-dim)] tabular-nums">
+            <div className="flex items-center justify-between gap-3 px-5 py-3.5 border-t border-[var(--nexdev-surface-2)]">
+              <span className="text-[13px] font-medium text-[var(--nexdev-text-dim)] tabular-nums">
                 {inGang
                   ? `${gang.memberCount}/${gang.maxMembers} ${t('tabs.members').toLowerCase()} · ${gang.onlineCount} ${t('members.online').toLowerCase()}`
                   : ''}
               </span>
-              {error && <span className="nex-fade-in text-[13px] font-medium text-[var(--nex-text-strong)] text-right">{error}</span>}
+              {error && <span className="nexdev-fade-in text-[13px] font-medium text-[var(--nexdev-text-strong)] text-right">{error}</span>}
             </div>
           </div>
         </div>

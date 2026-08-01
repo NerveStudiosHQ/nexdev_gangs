@@ -184,7 +184,7 @@ Callback.Register('interact:ziptie', function(src, payload)
     if ziptied[target] then return { ok = false, error = 'already' } end
 
     if cfg.Item then Bridge.RemoveItem(src, cfg.Item, 1) end
-    setRestraint(ziptied, 'nex_ziptied', target, true)
+    setRestraint(ziptied, 'nexdev_gangs_ziptied', target, true)
     TriggerClientEvent('nexdev_gangs:client:ziptied', target, true)
     Util.Debug(('ziptie: %d -> %d'):format(src, target))
     return { ok = true }
@@ -201,7 +201,7 @@ Callback.Register('interact:unziptie', function(src, payload)
         return { ok = false, error = 'too_far' }
     end
 
-    setRestraint(ziptied, 'nex_ziptied', target, false)
+    setRestraint(ziptied, 'nexdev_gangs_ziptied', target, false)
     TriggerClientEvent('nexdev_gangs:client:ziptied', target, false)
     return { ok = true }
 end)
@@ -209,7 +209,7 @@ end)
 Callback.Register('interact:ziptieEscape', function(src, _)
     if not ziptied[src] then return { ok = false } end
     if not Config.Interact.Ziptie.Escape.Enabled then return { ok = false } end
-    setRestraint(ziptied, 'nex_ziptied', src, false)
+    setRestraint(ziptied, 'nexdev_gangs_ziptied', src, false)
     TriggerClientEvent('nexdev_gangs:client:ziptied', src, false)
     return { ok = true }
 end)
@@ -221,7 +221,7 @@ Callback.Register('interact:bag', function(src, payload)
     if bagged[target] then return { ok = false, error = 'already' } end
 
     if cfg.Item then Bridge.RemoveItem(src, cfg.Item, 1) end
-    setRestraint(bagged, 'nex_bagged', target, true)
+    setRestraint(bagged, 'nexdev_gangs_bagged', target, true)
     TriggerClientEvent('nexdev_gangs:client:bagged', target, true)
     Util.Debug(('bag: %d -> %d'):format(src, target))
     return { ok = true }
@@ -238,7 +238,7 @@ Callback.Register('interact:unbag', function(src, payload)
         return { ok = false, error = 'too_far' }
     end
 
-    setRestraint(bagged, 'nex_bagged', target, false)
+    setRestraint(bagged, 'nexdev_gangs_bagged', target, false)
     TriggerClientEvent('nexdev_gangs:client:bagged', target, false)
     return { ok = true }
 end)
@@ -266,6 +266,6 @@ end)
 
 AddEventHandler('onResourceStop', function(res)
     if res ~= GetCurrentResourceName() then return end
-    for src in pairs(ziptied) do Player(src).state:set('nex_ziptied', nil, true) end
-    for src in pairs(bagged) do Player(src).state:set('nex_bagged', nil, true) end
+    for src in pairs(ziptied) do Player(src).state:set('nexdev_gangs_ziptied', nil, true) end
+    for src in pairs(bagged) do Player(src).state:set('nexdev_gangs_bagged', nil, true) end
 end)

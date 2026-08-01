@@ -81,7 +81,7 @@ CreateThread(function()
             canInteract = function(entity)
                 local sid = Interact.ServerId(entity)
                 return sid ~= nil and selfFree()
-                    and not Player(sid).state.nex_ziptied
+                    and not Player(sid).state.nexdev_gangs_ziptied
                     and Interact.CanBeVictim(entity)
             end,
             onSelect = Interact.Ziptie,
@@ -92,7 +92,7 @@ CreateThread(function()
             icon = 'fa-solid fa-scissors',
             canInteract = function(entity)
                 local sid = Interact.ServerId(entity)
-                return sid ~= nil and selfFree() and Player(sid).state.nex_ziptied == true
+                return sid ~= nil and selfFree() and Player(sid).state.nexdev_gangs_ziptied == true
             end,
             onSelect = Interact.CutZiptie,
         }
@@ -106,7 +106,7 @@ CreateThread(function()
             canInteract = function(entity)
                 local sid = Interact.ServerId(entity)
                 return sid ~= nil and selfFree()
-                    and not Player(sid).state.nex_bagged
+                    and not Player(sid).state.nexdev_gangs_bagged
                     and Interact.CanBeVictim(entity)
             end,
             onSelect = Interact.BagHead,
@@ -117,7 +117,7 @@ CreateThread(function()
             icon = 'fa-solid fa-eye',
             canInteract = function(entity)
                 local sid = Interact.ServerId(entity)
-                return sid ~= nil and selfFree() and Player(sid).state.nex_bagged == true
+                return sid ~= nil and selfFree() and Player(sid).state.nexdev_gangs_bagged == true
             end,
             onSelect = Interact.UnbagHead,
         }

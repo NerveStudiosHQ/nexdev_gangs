@@ -34,6 +34,7 @@ server_scripts {
     'server/turfs.lua',
     'server/ops.lua',
     'server/interact.lua',
+    'server/version_check.lua',
 }
 
 files {

@@ -7,7 +7,7 @@ import react from '@vitejs/plugin-react'
 // CEF (FiveM NUI) can fail to load ES modules that carry the `crossorigin`
 // attribute, so strip it from the emitted <script>/<link> tags.
 const stripCrossorigin = {
-  name: 'nex-strip-crossorigin',
+  name: 'nexdev-strip-crossorigin',
   transformIndexHtml: (html) => html.replace(/ crossorigin/g, ''),
 }
 

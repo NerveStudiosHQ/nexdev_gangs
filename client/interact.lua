@@ -762,7 +762,7 @@ CreateThread(function()
         for _, idx in ipairs(GetActivePlayers()) do
             seen[idx] = true
             local ped = GetPlayerPed(idx)
-            local isBagged = Player(GetPlayerServerId(idx)).state.nex_bagged == true
+            local isBagged = Player(GetPlayerServerId(idx)).state.nexdev_gangs_bagged == true
             local obj = bagProps[idx]
             if isBagged and ped ~= 0 then
                 if (not obj or not DoesEntityExist(obj) or not IsEntityAttachedToEntity(obj, ped))

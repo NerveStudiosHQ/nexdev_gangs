@@ -20,7 +20,7 @@ function Gear({ teeth, tipR, rootR, hubR, spokes, seconds, reverse, dx = 0, dy =
   return (
     <g transform={`translate(${dx} ${dy})`}>
       <g
-        className="nex-spin"
+        className="nexdev-spin"
         style={{
           animationDuration: `${seconds}s`,
           animationDirection: reverse ? 'reverse' : 'normal',
@@ -54,7 +54,7 @@ function GearRig({ theme }) {
   if (theme === 'blacksite') {
     const BIG = 5.4
     return (
-      <svg viewBox="-52 -46 128 104" width="164" height="132" style={{ color: 'var(--nex-accent)' }}>
+      <svg viewBox="-52 -46 128 104" width="164" height="132" style={{ color: 'var(--nexdev-accent)' }}>
         <Gear teeth={14} tipR={34} rootR={26} hubR={9} spokes={5} seconds={BIG} width={2.1} />
         <Gear
           teeth={9}
@@ -74,7 +74,7 @@ function GearRig({ theme }) {
 
   if (theme === 'burner') {
     return (
-      <svg viewBox="-46 -46 92 92" width="118" height="118" style={{ color: 'var(--nex-accent)' }}>
+      <svg viewBox="-46 -46 92 92" width="118" height="118" style={{ color: 'var(--nexdev-accent)' }}>
         <g style={{ filter: 'drop-shadow(0 0 5px rgba(92,255,155,.55))' }}>
           <Gear teeth={12} tipR={40} rootR={30} hubR={10} spokes={6} seconds={4.2} width={2.4} />
         </g>
@@ -84,10 +84,10 @@ function GearRig({ theme }) {
 
   if (theme === 'vice') {
     return (
-      <svg viewBox="-56 -56 112 112" width="134" height="134" style={{ color: 'var(--nex-accent)' }}>
+      <svg viewBox="-56 -56 112 112" width="134" height="134" style={{ color: 'var(--nexdev-accent)' }}>
         <g style={{ filter: 'drop-shadow(0 0 7px rgba(255,99,187,.65))' }}>
           <circle
-            className="nex-spin"
+            className="nexdev-spin"
             cx="0" cy="0" r="50"
             fill="none" stroke="currentColor" strokeWidth="1.4" opacity="0.5"
             strokeDasharray="3 11" strokeLinecap="round"
@@ -105,7 +105,7 @@ function GearRig({ theme }) {
 
   if (theme === 'money') {
     return (
-      <svg viewBox="-58 -58 116 116" width="134" height="134" style={{ color: 'var(--nex-accent)' }}>
+      <svg viewBox="-58 -58 116 116" width="134" height="134" style={{ color: 'var(--nexdev-accent)' }}>
         <circle cx="0" cy="0" r="53" fill="none" stroke="currentColor" strokeWidth="0.8" opacity="0.28" />
         <Gear teeth={40} tipR={51} rootR={46} hubR={44} spokes={0} seconds={26} reverse width={0.9} />
         <Gear teeth={11} tipR={31} rootR={23} hubR={7} spokes={5} seconds={11} width={1.6} />
@@ -115,7 +115,7 @@ function GearRig({ theme }) {
 
   if (theme === 'broadsheet') {
     return (
-      <svg viewBox="-40 -60 80 120" width="112" height="150" style={{ color: 'var(--nex-accent)' }}>
+      <svg viewBox="-40 -60 80 120" width="112" height="150" style={{ color: 'var(--nexdev-accent)' }}>
         <Gear teeth={13} tipR={27} rootR={20} hubR={6} spokes={0} seconds={7} dy={-28} width={1.2} />
         <Gear teeth={13} tipR={27} rootR={20} hubR={6} spokes={0} seconds={7} reverse dy={28} width={1.2} />
 
@@ -126,7 +126,7 @@ function GearRig({ theme }) {
 
   if (theme === 'oldblood') {
     return (
-      <svg viewBox="-52 -52 104 104" width="126" height="126" style={{ color: 'var(--nex-accent)' }}>
+      <svg viewBox="-52 -52 104 104" width="126" height="126" style={{ color: 'var(--nexdev-accent)' }}>
         <Gear teeth={13} tipR={38} rootR={29} hubR={10} spokes={6} seconds={9} width={2.6} />
         <path
           d="M 30 -40 L 38 -12 L 30 -6"
@@ -140,9 +140,9 @@ function GearRig({ theme }) {
 
   if (theme === 'drydock') {
     return (
-      <svg viewBox="-50 -46 132 100" width="160" height="122" style={{ color: 'var(--nex-accent)' }}>
+      <svg viewBox="-50 -46 132 100" width="160" height="122" style={{ color: 'var(--nexdev-accent)' }}>
         <circle
-          className="nex-spin"
+          className="nexdev-spin"
           cx="0" cy="0" r="43"
           fill="none" stroke="currentColor" strokeWidth="2.6" opacity="0.3"
           strokeDasharray="5 6"
@@ -155,10 +155,10 @@ function GearRig({ theme }) {
   }
 
   return (
-    <svg viewBox="-56 -56 112 112" width="132" height="132" style={{ color: 'var(--nex-accent)' }}>
+    <svg viewBox="-56 -56 112 112" width="132" height="132" style={{ color: 'var(--nexdev-accent)' }}>
       <circle cx="0" cy="0" r="51" fill="none" stroke="currentColor" strokeWidth="2" opacity="0.16" />
       <circle
-        className="nex-spin"
+        className="nexdev-spin"
         cx="0"
         cy="0"
         r="51"
@@ -265,14 +265,14 @@ const COPY = {
 const FALLBACK = COPY.blacksite
 
 const OFF_ANIM = {
-  blacksite: 'nex-flicker-off',
-  syndicate: 'nex-dim-off',
-  burner: 'nex-crt-off',
-  vice: 'nex-neon-off',
-  money: 'nex-shutter-off',
-  broadsheet: 'nex-page-off',
-  oldblood: 'nex-ember-off',
-  drydock: 'nex-bulkhead-off',
+  blacksite: 'nexdev-flicker-off',
+  syndicate: 'nexdev-dim-off',
+  burner: 'nexdev-crt-off',
+  vice: 'nexdev-neon-off',
+  money: 'nexdev-shutter-off',
+  broadsheet: 'nexdev-page-off',
+  oldblood: 'nexdev-ember-off',
+  drydock: 'nexdev-bulkhead-off',
 }
 
 const WORK_MS = { boot: 1600, shutdown: 1600 }
@@ -302,7 +302,7 @@ export default function PowerScreen({ theme, mode, gangName, onDone }) {
     }
   }, [mode, lines.length, isDown, onDone])
 
-  const offClass = phase === 'off' ? OFF_ANIM[theme] || 'nex-dim-off' : ''
+  const offClass = phase === 'off' ? OFF_ANIM[theme] || 'nexdev-dim-off' : ''
 
   const centred = theme !== 'blacksite'
 
@@ -312,11 +312,11 @@ export default function PowerScreen({ theme, mode, gangName, onDone }) {
     <>
 
       {phase === 'off' && theme === 'burner' && (
-        <div className="nex-crt-line" style={offStyle} />
+        <div className="nexdev-crt-line" style={offStyle} />
       )}
       <div className={`absolute inset-0 overflow-hidden ${offClass}`} style={offStyle}>
       <div
-        className={`nex-fade-in flex h-full w-full items-center justify-center gap-10 ${
+        className={`nexdev-fade-in flex h-full w-full items-center justify-center gap-10 ${
           centred ? 'flex-col' : 'flex-row'
         }`}
       >
@@ -327,13 +327,13 @@ export default function PowerScreen({ theme, mode, gangName, onDone }) {
           style={{ minWidth: centred ? undefined : '340px' }}
         >
           <div
-            className="nex-display leading-none"
+            className="nexdev-display leading-none"
             style={{
-              fontFamily: 'var(--nex-font-display)',
+              fontFamily: 'var(--nexdev-font-display)',
               fontSize: theme === 'burner' ? '40px' : '28px',
               fontWeight: theme === 'syndicate' ? 700 : 600,
-              color: 'var(--nex-text-strong)',
-              textShadow: 'var(--nex-glow)',
+              color: 'var(--nexdev-text-strong)',
+              textShadow: 'var(--nexdev-glow)',
             }}
           >
             {theme === 'burner' ? `[ ${gangName} ]` : isDown ? copy.downTitle : copy.bootTitle}
@@ -341,9 +341,9 @@ export default function PowerScreen({ theme, mode, gangName, onDone }) {
 
           <div
             style={{
-              fontFamily: 'var(--nex-font)',
+              fontFamily: 'var(--nexdev-font)',
               fontSize: '13px',
-              color: 'var(--nex-text-dim)',
+              color: 'var(--nexdev-text-dim)',
             }}
           >
             {(isDown ? copy.downSub : copy.bootSub).replace('%GANG%', gangName)}
@@ -355,18 +355,18 @@ export default function PowerScreen({ theme, mode, gangName, onDone }) {
               width: centred ? '260px' : '330px',
               height: theme === 'burner' ? '10px' : '3px',
               marginTop: '6px',
-              background: theme === 'burner' ? 'transparent' : 'var(--nex-surface-2)',
-              border: theme === 'burner' ? '1px solid var(--nex-border)' : 'none',
+              background: theme === 'burner' ? 'transparent' : 'var(--nexdev-surface-2)',
+              border: theme === 'burner' ? '1px solid var(--nexdev-border)' : 'none',
               borderRadius: theme === 'syndicate' ? '999px' : '2px',
             }}
           >
             <div
-              className={isDown ? 'nex-bar-drain' : 'nex-bar-fill'}
+              className={isDown ? 'nexdev-bar-drain' : 'nexdev-bar-fill'}
               style={{
                 height: '100%',
-                background: 'var(--nex-accent)',
+                background: 'var(--nexdev-accent)',
                 animationDuration: `${WORK_MS[mode]}ms`,
-                boxShadow: 'var(--nex-glow)',
+                boxShadow: 'var(--nexdev-glow)',
               }}
             />
           </div>
@@ -374,9 +374,9 @@ export default function PowerScreen({ theme, mode, gangName, onDone }) {
           <div
             className={`flex flex-col gap-1 ${centred ? 'items-center' : 'items-start'}`}
             style={{
-              fontFamily: 'var(--nex-font)',
+              fontFamily: 'var(--nexdev-font)',
               fontSize: '13px',
-              color: 'var(--nex-text-dim)',
+              color: 'var(--nexdev-text-dim)',
               minHeight: '84px',
               marginTop: '4px',
             }}
@@ -384,8 +384,8 @@ export default function PowerScreen({ theme, mode, gangName, onDone }) {
             {lines.slice(0, step).map((l, i) => (
               <div
                 key={l}
-                className="nex-fade-in"
-                style={{ color: i === step - 1 ? 'var(--nex-text)' : 'var(--nex-text-faint)' }}
+                className="nexdev-fade-in"
+                style={{ color: i === step - 1 ? 'var(--nexdev-text)' : 'var(--nexdev-text-faint)' }}
               >
                 {l}
               </div>
@@ -397,9 +397,9 @@ export default function PowerScreen({ theme, mode, gangName, onDone }) {
       <div
         className="absolute inset-x-0 bottom-6 text-center"
         style={{
-          fontFamily: 'var(--nex-font)',
+          fontFamily: 'var(--nexdev-font)',
           fontSize: '12px',
-          color: 'var(--nex-text-faint)',
+          color: 'var(--nexdev-text-faint)',
         }}
       >
         {isDown ? copy.downFoot : copy.foot}

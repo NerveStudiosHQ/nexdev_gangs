@@ -1317,3 +1317,47 @@ RegisterCommand('gangs_disband', function(source, args)
     forceDisband(gang)
     reply(source, ('disbanded %s'):format(id))
 end, true)
+
+----------------------------------------------------------------
+-- Public exports
+-- ============================================================
+-- Consumed by other NEX.dev resources (e.g. nexdev_crafting's gang
+-- gating) and by third-party scripts. Both are read-only lookups.
+----------------------------------------------------------------
+
+--- Returns the caller's gang membership, or nil when they are gangless.
+--- @param src number server id
+--- @return table|nil { gang = string, label = string, grade = number, gradeLabel = string }
+exports('GetPlayerGang', function(src)
+    local identifier = Bridge.GetIdentifier(src)
+    local gang = identifier and gangs[memberIndex[identifier] or ''] or nil
+    if not gang then return nil end
+
+    local member = gang.members[identifier]
+    local rank   = member and member.rank or 1
+
+    return {
+        gang       = gang.name,
+        label      = gang.name,
+        grade      = rank,
+        gradeLabel = rankName(gang, rank),
+    }
+end)
+
+--- Looks a gang up by name (as returned in GetPlayerGang().gang).
+--- @param name string
+--- @return table|nil { label = string, tag = string, color = table, ranks = table }
+exports('GetGangConfig', function(name)
+    if type(name) ~= 'string' then return nil end
+    for _, gang in pairs(gangs) do
+        if gang.name == name then
+            return {
+                label = gang.name,
+                tag   = gang.tag,
+                color = gang.color,
+                ranks = gang.ranks,
+            }
+        end
+    end
+    return nil
+end)

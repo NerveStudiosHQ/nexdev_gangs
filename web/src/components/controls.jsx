@@ -139,7 +139,7 @@ export function PrimaryButton({ children, onClick, small, disabled, className = 
   return (
     <div
       onClick={disabled ? undefined : onClick}
-      className={`nex-accent-fill ${small ? H.sm : H.md} inline-flex items-center justify-center gap-2 text-[var(--nex-accent-ink)] rounded-[var(--nex-radius)] font-semibold cursor-pointer whitespace-nowrap select-none transition-shadow duration-150 ${
+      className={`nexdev-accent-fill ${small ? H.sm : H.md} inline-flex items-center justify-center gap-2 text-[var(--nexdev-accent-ink)] rounded-[var(--nexdev-radius)] font-semibold cursor-pointer whitespace-nowrap select-none transition-shadow duration-150 ${
         disabled ? 'opacity-40 pointer-events-none' : ''
       } ${className}`}
     >
@@ -152,10 +152,10 @@ export function OutlineButton({ children, onClick, muted, small, disabled, class
   return (
     <div
       onClick={disabled ? undefined : onClick}
-      className={`${small ? H.sm : H.md} inline-flex items-center justify-center gap-2 rounded-[var(--nex-radius)] font-medium cursor-pointer whitespace-nowrap select-none ${
+      className={`${small ? H.sm : H.md} inline-flex items-center justify-center gap-2 rounded-[var(--nexdev-radius)] font-medium cursor-pointer whitespace-nowrap select-none ${
         muted
-          ? 'text-[var(--nex-text-dim)] hover:bg-[var(--nex-surface)] hover:text-[var(--nex-text)] transition-colors'
-          : 'nex-surface nex-raise border border-[var(--nex-border)] text-[var(--nex-text)] hover:text-[var(--nex-text-strong)]'
+          ? 'text-[var(--nexdev-text-dim)] hover:bg-[var(--nexdev-surface)] hover:text-[var(--nexdev-text)] transition-colors'
+          : 'nexdev-surface nexdev-raise border border-[var(--nexdev-border)] text-[var(--nexdev-text)] hover:text-[var(--nexdev-text-strong)]'
       } ${disabled ? 'opacity-40 pointer-events-none' : ''} ${className}`}
     >
       {children}
@@ -166,7 +166,7 @@ export function OutlineButton({ children, onClick, muted, small, disabled, class
 export function Card({ children, raised, className = '' }) {
   return (
     <div
-      className={`nex-glass nex-surface ${raised ? 'nex-raise' : ''} rounded-[var(--nex-radius)] border border-[var(--nex-border)] ${className}`}
+      className={`nexdev-glass nexdev-surface ${raised ? 'nexdev-raise' : ''} rounded-[var(--nexdev-radius)] border border-[var(--nexdev-border)] ${className}`}
     >
       {children}
     </div>
@@ -212,13 +212,13 @@ export function Select({ value, onChange, options = [], placeholder = '—', cla
     <div ref={wrapRef} className={`relative ${className}`}>
       <div
         onClick={toggle}
-        className={`nex-surface nex-raise ${H.md} flex w-full cursor-pointer select-none items-center justify-between gap-2 rounded-[var(--nex-radius)] border ${
-          open ? 'border-[var(--nex-accent)]' : 'border-[var(--nex-border)]'
+        className={`nexdev-surface nexdev-raise ${H.md} flex w-full cursor-pointer select-none items-center justify-between gap-2 rounded-[var(--nexdev-radius)] border ${
+          open ? 'border-[var(--nexdev-accent)]' : 'border-[var(--nexdev-border)]'
         }`}
       >
         <span
           className="truncate"
-          style={{ color: current ? 'var(--nex-text-strong)' : 'var(--nex-text-faint)' }}
+          style={{ color: current ? 'var(--nexdev-text-strong)' : 'var(--nexdev-text-faint)' }}
         >
           {current ? current.label : placeholder}
         </span>
@@ -231,18 +231,18 @@ export function Select({ value, onChange, options = [], placeholder = '—', cla
 
       {open && (
         <div
-          className="nex-glass nex-fade-in absolute left-0 right-0 z-40 overflow-y-auto rounded-[var(--nex-radius)] border border-[var(--nex-border)] py-1"
+          className="nexdev-glass nexdev-fade-in absolute left-0 right-0 z-40 overflow-y-auto rounded-[var(--nexdev-radius)] border border-[var(--nexdev-border)] py-1"
           style={{
             [up ? 'bottom' : 'top']: 'calc(100% + 6px)',
             maxHeight: '220px',
 
-            backgroundColor: 'var(--nex-popover)',
-            backgroundImage: 'var(--nex-sheen)',
-            boxShadow: 'var(--nex-edge), var(--nex-shadow-lift)',
+            backgroundColor: 'var(--nexdev-popover)',
+            backgroundImage: 'var(--nexdev-sheen)',
+            boxShadow: 'var(--nexdev-edge), var(--nexdev-shadow-lift)',
           }}
         >
           {options.length === 0 && (
-            <div className="px-3 py-2 text-[13px]" style={{ color: 'var(--nex-text-faint)' }}>
+            <div className="px-3 py-2 text-[13px]" style={{ color: 'var(--nexdev-text-faint)' }}>
               {placeholder}
             </div>
           )}
@@ -259,13 +259,13 @@ export function Select({ value, onChange, options = [], placeholder = '—', cla
                 className={`flex items-center justify-between gap-3 px-3 h-9 text-[13px] ${
                   o.disabled
                     ? 'opacity-40 cursor-not-allowed'
-                    : 'cursor-pointer hover:bg-[var(--nex-surface-2)]'
+                    : 'cursor-pointer hover:bg-[var(--nexdev-surface-2)]'
                 }`}
-                style={{ color: active ? 'var(--nex-accent)' : 'var(--nex-text)' }}
+                style={{ color: active ? 'var(--nexdev-accent)' : 'var(--nexdev-text)' }}
               >
                 <span className="truncate">{o.label}</span>
                 {o.hint && (
-                  <span className="text-[11px] flex-shrink-0" style={{ color: 'var(--nex-text-faint)' }}>
+                  <span className="text-[11px] flex-shrink-0" style={{ color: 'var(--nexdev-text-faint)' }}>
                     {o.hint}
                   </span>
                 )}
@@ -289,7 +289,7 @@ export function TextInput({ value, onChange, placeholder, maxLength, className =
       maxLength={maxLength}
       placeholder={placeholder}
       onChange={(e) => onChange(e.target.value)}
-      className={`nex-sunken ${H.md} w-full rounded-[var(--nex-radius)] border border-[var(--nex-border)] text-[var(--nex-text-strong)] placeholder-[var(--nex-text-faint)] outline-none focus:border-[var(--nex-accent)] transition-colors ${className}`}
+      className={`nexdev-sunken ${H.md} w-full rounded-[var(--nexdev-radius)] border border-[var(--nexdev-border)] text-[var(--nexdev-text-strong)] placeholder-[var(--nexdev-text-faint)] outline-none focus:border-[var(--nexdev-accent)] transition-colors ${className}`}
     />
   )
 }

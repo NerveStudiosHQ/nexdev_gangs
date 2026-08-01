@@ -41,7 +41,7 @@ body {
   from { opacity: 0; }
   to { opacity: 1; }
 }
-.nex-panel-in {
+.nexdev-panel-in {
   animation: nexPanelIn 0.16s ease-out;
 }
 
@@ -49,7 +49,7 @@ body {
   from { opacity: 1; }
   to { opacity: 0; }
 }
-.nex-panel-out {
+.nexdev-panel-out {
   animation: nexPanelOut 0.16s ease-in forwards;
 }
 
@@ -57,7 +57,7 @@ body {
   from { opacity: 0; }
   to { opacity: 1; }
 }
-.nex-fade-in {
+.nexdev-fade-in {
   animation: nexFadeIn 0.14s ease-out;
 }
 
@@ -65,7 +65,7 @@ body {
   from { opacity: 0; transform: translateY(14px); }
   to { opacity: 1; transform: translateY(0); }
 }
-.nex-tab-in {
+.nexdev-tab-in {
   animation: nexTabIn 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -73,11 +73,11 @@ body {
   from { opacity: 1; transform: translateY(0); }
   to { opacity: 0; transform: translateY(-10px); }
 }
-.nex-tab-out {
+.nexdev-tab-out {
   animation: nexTabOut 0.14s ease-in forwards;
 }
 
-.nex-slider {
+.nexdev-slider {
   -webkit-appearance: none;
   appearance: none;
   height: 6px;
@@ -85,61 +85,61 @@ body {
   outline: none;
   cursor: pointer;
 }
-.nex-slider::-webkit-slider-thumb {
+.nexdev-slider::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
   width: 14px;
   height: 14px;
   border-radius: 50%;
-  background: var(--nex-accent, #ffffff);
-  border: 2px solid var(--nex-screen, #141517);
+  background: var(--nexdev-accent, #ffffff);
+  border: 2px solid var(--nexdev-screen, #141517);
   cursor: pointer;
 }
 
-.nex-surface {
-  background-color: var(--nex-surface);
-  background-image: var(--nex-sheen);
-  box-shadow: var(--nex-edge), var(--nex-shadow);
+.nexdev-surface {
+  background-color: var(--nexdev-surface);
+  background-image: var(--nexdev-sheen);
+  box-shadow: var(--nexdev-edge), var(--nexdev-shadow);
 }
 
-.nex-surface-flat {
-  background-color: var(--nex-surface);
-  background-image: var(--nex-sheen);
-  box-shadow: var(--nex-edge);
+.nexdev-surface-flat {
+  background-color: var(--nexdev-surface);
+  background-image: var(--nexdev-sheen);
+  box-shadow: var(--nexdev-edge);
 }
 
-.nex-raise {
+.nexdev-raise {
   transition: background-color 0.15s ease, box-shadow 0.18s ease,
     border-color 0.15s ease;
 }
-.nex-raise:hover {
-  background-color: var(--nex-surface-2);
-  background-image: var(--nex-sheen-strong);
-  box-shadow: var(--nex-edge), var(--nex-shadow-lift);
+.nexdev-raise:hover {
+  background-color: var(--nexdev-surface-2);
+  background-image: var(--nexdev-sheen-strong);
+  box-shadow: var(--nexdev-edge), var(--nexdev-shadow-lift);
 }
 
-.nex-sunken {
-  background-color: var(--nex-bg);
-  box-shadow: var(--nex-sunken);
+.nexdev-sunken {
+  background-color: var(--nexdev-bg);
+  box-shadow: var(--nexdev-sunken);
 }
 
-.nex-accent-fill {
-  background-color: var(--nex-accent);
-  background-image: var(--nex-sheen-strong);
+.nexdev-accent-fill {
+  background-color: var(--nexdev-accent);
+  background-image: var(--nexdev-sheen-strong);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.22), var(--nex-shadow);
+    inset 0 -1px 0 rgba(0, 0, 0, 0.22), var(--nexdev-shadow);
 }
-.nex-accent-fill:hover {
+.nexdev-accent-fill:hover {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.38),
-    inset 0 -1px 0 rgba(0, 0, 0, 0.22), var(--nex-shadow-lift);
+    inset 0 -1px 0 rgba(0, 0, 0, 0.22), var(--nexdev-shadow-lift);
 }
 
-.nex-grain {
+.nexdev-grain {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)' opacity='1'/%3E%3C/svg%3E");
-  opacity: var(--nex-grain, 0.03);
+  opacity: var(--nexdev-grain, 0.03);
 }
 
-.nex-dialog-scrim {
+.nexdev-dialog-scrim {
   -webkit-backdrop-filter: blur(9px) saturate(0.9);
   backdrop-filter: blur(9px) saturate(0.9);
 }
@@ -148,17 +148,17 @@ body {
   from { opacity: 0; transform: translateY(8px) scale(0.985); }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
-.nex-dialog-in {
+.nexdev-dialog-in {
   animation: nexDialogIn 0.16s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.nex-rule {
+.nexdev-rule {
   height: 1px;
   background: linear-gradient(
     90deg,
     rgba(255, 255, 255, 0) 0%,
-    var(--nex-border) 12%,
-    var(--nex-border) 88%,
+    var(--nexdev-border) 12%,
+    var(--nexdev-border) 88%,
     rgba(255, 255, 255, 0) 100%
   );
 }
@@ -166,7 +166,7 @@ body {
 @keyframes nexSpin {
   to { transform: rotate(360deg); }
 }
-.nex-spin {
+.nexdev-spin {
   animation-name: nexSpin;
   animation-timing-function: linear;
   animation-iteration-count: infinite;
@@ -176,7 +176,7 @@ body {
   from { width: 0%; }
   to { width: 100%; }
 }
-.nex-bar-fill {
+.nexdev-bar-fill {
   animation: nexBarFill cubic-bezier(0.32, 0, 0.2, 1) forwards;
 }
 
@@ -184,7 +184,7 @@ body {
   from { width: 100%; }
   to { width: 0%; }
 }
-.nex-bar-drain {
+.nexdev-bar-drain {
   animation: nexBarDrain cubic-bezier(0.35, 0, 0.5, 1) forwards;
 }
 
@@ -194,7 +194,7 @@ body {
   68%  { transform: scale(0.42, 0.016); opacity: 1; filter: brightness(3.2); }
   100% { transform: scale(0, 0.016); opacity: 0; filter: brightness(3.2); }
 }
-.nex-crt-off {
+.nexdev-crt-off {
   animation: nexCrtOff 0.56s cubic-bezier(0.6, 0, 0.9, 0.2) forwards;
   transform-origin: 50% 50%;
 }
@@ -205,7 +205,7 @@ body {
   72%  { transform: scaleX(0.38); opacity: 1; }
   100% { transform: scaleX(0); opacity: 0; }
 }
-.nex-crt-line {
+.nexdev-crt-line {
   position: absolute;
   left: 0;
   right: 0;
@@ -228,7 +228,7 @@ body {
   70%  { opacity: 0.04; }
   100% { opacity: 0; }
 }
-.nex-flicker-off {
+.nexdev-flicker-off {
   animation: nexFlickerOff 0.56s steps(1, end) forwards;
 }
 
@@ -236,7 +236,7 @@ body {
   from { opacity: 1; }
   to { opacity: 0; }
 }
-.nex-dim-off {
+.nexdev-dim-off {
   animation: nexDimOff 0.56s ease-in forwards;
 }
 
@@ -249,7 +249,7 @@ body {
   64%  { opacity: 0.45; filter: brightness(1.1) saturate(1.2); }
   100% { opacity: 0; filter: brightness(0.5) saturate(0.6); }
 }
-.nex-neon-off {
+.nexdev-neon-off {
   animation: nexNeonOff 0.56s steps(1, end) forwards;
 }
 
@@ -258,7 +258,7 @@ body {
   78%  { clip-path: inset(0 47% 0 47%); opacity: 1; }
   100% { clip-path: inset(0 50% 0 50%); opacity: 0; }
 }
-.nex-shutter-off {
+.nexdev-shutter-off {
   animation: nexShutterOff 0.56s cubic-bezier(0.5, 0, 0.75, 0.4) forwards;
 }
 
@@ -267,7 +267,7 @@ body {
   70%  { clip-path: inset(0 0 62% 0); filter: brightness(1.08); }
   100% { clip-path: inset(0 0 100% 0); filter: brightness(1.14); }
 }
-.nex-page-off {
+.nexdev-page-off {
   animation: nexPageOff 0.56s cubic-bezier(0.4, 0, 0.5, 1) forwards;
 }
 
@@ -276,7 +276,7 @@ body {
   55%  { opacity: 0.7; filter: brightness(0.68) sepia(0.35); }
   100% { opacity: 0; filter: brightness(0.32) sepia(0.6); }
 }
-.nex-ember-off {
+.nexdev-ember-off {
   animation: nexEmberOff 0.56s ease-in forwards;
 }
 
@@ -284,7 +284,7 @@ body {
   0%   { clip-path: inset(0 0 0 0); }
   100% { clip-path: inset(100% 0 0 0); }
 }
-.nex-bulkhead-off {
+.nexdev-bulkhead-off {
   animation: nexBulkheadOff 0.56s cubic-bezier(0.85, 0, 1, 0.35) forwards;
 }
 
@@ -293,35 +293,35 @@ body {
   25% { transform: translateX(-6px); }
   75% { transform: translateX(6px); }
 }
-.nex-shake {
+.nexdev-shake {
   animation: nexShake 0.36s ease-in-out;
 }
 
-.nex-scroll {
+.nexdev-scroll {
   overflow-y: auto;
   overflow-x: hidden;
 }
-.nex-scroll::-webkit-scrollbar-thumb {
-  background: var(--nex-border-strong, rgba(255, 255, 255, 0.15));
+.nexdev-scroll::-webkit-scrollbar-thumb {
+  background: var(--nexdev-border-strong, rgba(255, 255, 255, 0.15));
 }
 
-.nex-theme-syndicate .nex-glass {
-  -webkit-backdrop-filter: var(--nex-blur);
-  backdrop-filter: var(--nex-blur);
+.nexdev-theme-syndicate .nexdev-glass {
+  -webkit-backdrop-filter: var(--nexdev-blur);
+  backdrop-filter: var(--nexdev-blur);
 }
 
-.nex-theme-burner .nex-display {
-  text-shadow: var(--nex-glow);
+.nexdev-theme-burner .nexdev-display {
+  text-shadow: var(--nexdev-glow);
 }
 
 @keyframes nexScan {
   from { transform: translateY(-120px); }
   to { transform: translateY(830px); }
 }
-.nex-theme-burner .nex-sweep {
+.nexdev-theme-burner .nexdev-sweep {
   display: block;
 }
-.nex-sweep {
+.nexdev-sweep {
   display: none;
   position: absolute;
   left: 0;

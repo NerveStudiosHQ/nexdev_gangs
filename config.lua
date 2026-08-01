@@ -243,7 +243,7 @@ Config.Interact = {
     },
 
     -- Zipties: restrain a player where they stand. A ziptied player counts as
-    -- restrained for carry/escort/trunk (state bag `nex_ziptied`), cannot use
+    -- restrained for carry/escort/trunk (state bag `nexdev_gangs_ziptied`), cannot use
     -- weapons or fight, and can only walk. Applying follows the same
     -- RequireRestrained rule above (hands-up / dead / cuffed), so the flow is
     -- "at gunpoint, hands up, then ziptie".
@@ -262,7 +262,7 @@ Config.Interact = {
     },
 
     -- Bag over the head: blacks out the victim's screen and attaches a bag
-    -- prop everyone can see (state bag `nex_bagged`).
+    -- prop everyone can see (state bag `nexdev_gangs_bagged`).
     Bag = {
         Enabled      = true,
         Item         = false, -- e.g. 'headbag'; consumed on use
@@ -346,7 +346,7 @@ Config.IsRestrained = function(serverId, ped)
     -- Our own zipties, plus common handcuff state bags (qb-policejob / qbx /
     -- wasabi / ox flavors).
     local ps = Player(serverId).state
-    if ps.nex_ziptied then return true end
+    if ps.nexdev_gangs_ziptied then return true end
     if ps.isCuffed or ps.cuffed or ps.ishandcuffed or ps.handcuffed then return true end
 
     -- Cuffed / hands-up animations.

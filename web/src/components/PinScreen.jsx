@@ -2,14 +2,14 @@ import { useState } from 'react'
 
 function Dots({ length, filled, bad }) {
   return (
-    <div className={`flex gap-3 ${bad ? 'nex-shake' : ''}`}>
+    <div className={`flex gap-3 ${bad ? 'nexdev-shake' : ''}`}>
       {Array.from({ length }).map((_, i) => (
         <div
           key={i}
           className="h-[13px] w-[13px] rounded-full transition-colors"
           style={{
-            background: i < filled ? 'var(--nex-accent)' : 'transparent',
-            border: `1px solid ${i < filled ? 'var(--nex-accent)' : 'var(--nex-border-strong)'}`,
+            background: i < filled ? 'var(--nexdev-accent)' : 'transparent',
+            border: `1px solid ${i < filled ? 'var(--nexdev-accent)' : 'var(--nexdev-border-strong)'}`,
           }}
         />
       ))}
@@ -27,11 +27,11 @@ function Keypad({ theme, onDigit, onBack, disabled }) {
           <div
             key={i}
             onClick={() => (d === '<' ? onBack() : onDigit(d))}
-            className="nex-surface nex-raise flex h-[54px] w-[54px] cursor-pointer select-none items-center justify-center text-[18px] border border-[var(--nex-border)]"
+            className="nexdev-surface nexdev-raise flex h-[54px] w-[54px] cursor-pointer select-none items-center justify-center text-[18px] border border-[var(--nexdev-border)]"
             style={{
-              fontFamily: 'var(--nex-font)',
-              color: 'var(--nex-text)',
-              borderRadius: theme === 'syndicate' ? '50%' : 'var(--nex-radius)',
+              fontFamily: 'var(--nexdev-font)',
+              color: 'var(--nexdev-text)',
+              borderRadius: theme === 'syndicate' ? '50%' : 'var(--nexdev-radius)',
             }}
           >
             {d}
@@ -130,21 +130,21 @@ export default function PinScreen({ theme, mode, gangName, pinLength, lockedFor,
   }
 
   return (
-    <div className="absolute inset-0 flex flex-col items-center justify-center gap-6 nex-fade-in">
+    <div className="absolute inset-0 flex flex-col items-center justify-center gap-6 nexdev-fade-in">
       <div
-        className="nex-display leading-none"
+        className="nexdev-display leading-none"
         style={{
-          fontFamily: 'var(--nex-font-display)',
+          fontFamily: 'var(--nexdev-font-display)',
           fontSize: theme === 'burner' ? '38px' : '26px',
-          color: 'var(--nex-text-strong)',
-          textShadow: 'var(--nex-glow)',
+          color: 'var(--nexdev-text-strong)',
+          textShadow: 'var(--nexdev-glow)',
         }}
       >
         {theme === 'burner' ? `[ ${gangName} ]` : copy.title || gangName}
       </div>
 
       {mode === 'setup' && copy.title && theme !== 'burner' && (
-        <div className="text-[13px] -mt-3" style={{ color: 'var(--nex-text-dim)' }}>
+        <div className="text-[13px] -mt-3" style={{ color: 'var(--nexdev-text-dim)' }}>
           {gangName}
         </div>
       )}
@@ -152,8 +152,8 @@ export default function PinScreen({ theme, mode, gangName, pinLength, lockedFor,
       <div
         className="text-[13px]"
         style={{
-          fontFamily: 'var(--nex-font)',
-          color: bad || wait > 0 ? 'var(--nex-danger)' : 'var(--nex-text-dim)',
+          fontFamily: 'var(--nexdev-font)',
+          color: bad || wait > 0 ? 'var(--nexdev-danger)' : 'var(--nexdev-text-dim)',
         }}
       >
         {wait > 0 ? `Device locked — try again in ${fmtWait(wait)}` : note || label}
@@ -171,7 +171,7 @@ export default function PinScreen({ theme, mode, gangName, pinLength, lockedFor,
       {mode === 'setup' && (
         <div
           className="max-w-[380px] text-center text-[12px] leading-relaxed"
-          style={{ color: 'var(--nex-text-faint)' }}
+          style={{ color: 'var(--nexdev-text-faint)' }}
         >
           This code is saved to your character and asked for every time you open
           the tablet. It is an in-character device code — don't reuse one that

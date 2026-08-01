@@ -24,34 +24,34 @@ function Dialog({ req, onResolve, t }) {
     <div className="absolute inset-0 z-50 flex items-center justify-center p-8">
 
       <div
-        className="nex-dialog-scrim nex-fade-in absolute inset-0"
-        style={{ background: 'var(--nex-scrim)' }}
+        className="nexdev-dialog-scrim nexdev-fade-in absolute inset-0"
+        style={{ background: 'var(--nexdev-scrim)' }}
         onClick={() => onResolve(false)}
       />
 
       <div
-        className="nex-dialog-in relative flex w-[440px] max-w-full flex-col gap-4 p-6"
+        className="nexdev-dialog-in relative flex w-[440px] max-w-full flex-col gap-4 p-6"
         style={{
-          borderRadius: 'var(--nex-radius-lg)',
-          border: '1px solid var(--nex-border-strong)',
-          backgroundColor: 'var(--nex-popover)',
-          backgroundImage: 'var(--nex-sheen)',
-          boxShadow: 'var(--nex-edge), var(--nex-shadow-lift)',
+          borderRadius: 'var(--nexdev-radius-lg)',
+          border: '1px solid var(--nexdev-border-strong)',
+          backgroundColor: 'var(--nexdev-popover)',
+          backgroundImage: 'var(--nexdev-sheen)',
+          boxShadow: 'var(--nexdev-edge), var(--nexdev-shadow-lift)',
         }}
       >
         <div className="flex flex-col gap-2">
           <span
-            className="nex-display text-[17px] font-semibold leading-snug"
+            className="nexdev-display text-[17px] font-semibold leading-snug"
             style={{
-              fontFamily: 'var(--nex-font-display)',
-              color: 'var(--nex-text-strong)',
-              textShadow: 'var(--nex-glow)',
+              fontFamily: 'var(--nexdev-font-display)',
+              color: 'var(--nexdev-text-strong)',
+              textShadow: 'var(--nexdev-glow)',
             }}
           >
             {title}
           </span>
           {body && (
-            <span className="text-[13px] leading-relaxed" style={{ color: 'var(--nex-text-dim)' }}>
+            <span className="text-[13px] leading-relaxed" style={{ color: 'var(--nexdev-text-dim)' }}>
               {body}
             </span>
           )}
@@ -65,8 +65,8 @@ function Dialog({ req, onResolve, t }) {
 
             <div
               onClick={() => onResolve(true)}
-              className="nex-surface nex-raise inline-flex h-8 cursor-pointer select-none items-center justify-center whitespace-nowrap rounded-[var(--nex-radius)] border px-3.5 text-[13px] font-semibold"
-              style={{ borderColor: 'var(--nex-danger)', color: 'var(--nex-danger)' }}
+              className="nexdev-surface nexdev-raise inline-flex h-8 cursor-pointer select-none items-center justify-center whitespace-nowrap rounded-[var(--nexdev-radius)] border px-3.5 text-[13px] font-semibold"
+              style={{ borderColor: 'var(--nexdev-danger)', color: 'var(--nexdev-danger)' }}
             >
               {action || t('confirm.yes')}
             </div>
